@@ -20,6 +20,8 @@ constant bool toneMap = true;
 constant float weaponFlareMultiplier = 5.0;
 constant float flashlightConeRadius = (M_PI_F/4.0);
 
+constant float EMISSION_MULTIPLIER = 10.0;
+
 constant uint samplesPerPixel = 1;
 constant uint maxBounces = 2;
 constant uint maxAlphaPassthroughs = 10;

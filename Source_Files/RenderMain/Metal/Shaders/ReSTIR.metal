@@ -23,8 +23,6 @@ constant int SPATIAL_R = 16;
 
 constant float REUSE_DEPTH_CHANGE_MAXIMUM = 0.3;  // Maximum fractional depth difference
 
-constant float EMISSION_MULTIPLIER = 10.0;
-
 Reservoir newReservoir() {
 	Reservoir r;
 	r.wSum = 0.0;
