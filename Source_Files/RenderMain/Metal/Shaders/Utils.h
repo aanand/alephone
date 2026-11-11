@@ -23,6 +23,41 @@ inline float radians(float degrees) {
 	return degrees * 8.0 * atan(1.0) / 360.0;
 }
 
+// Screen position in [0, 1], with positive Y = down
+inline float2 getScreenPosition(uint2 tid, constant Uniforms &uniforms) {
+	float2 deltaXY = float2(1.0) / float2(uniforms.resolution);
+	return (float2(tid) + uniforms.camera.jitter) * deltaXY;
+}
+
+// World-space vectors representing view-space X, Y and Z, with X and Y scaled to the frustum
+inline float3x3 getViewBasis(constant Uniforms &uniforms) {
+	float frustumWidth = tan(radians(uniforms.camera.fov/2));
+	float frustumHeight = frustumWidth * uniforms.resolution.y / uniforms.resolution.x;
+	
+	// View-space directions, which then get transformed by the matrices (which expect view-space), then transposed to world-space.
+	// This should probably all be reworked somehow
+	float4 right   = float4(1.0, 0.0, 0.0, 1.0) * frustumWidth;
+	float4 up      = float4(0.0, 1.0, 0.0, 1.0) * frustumHeight;
+	float4 forward = float4(0.0, 0.0, 1.0, 1.0);
+
+	right   = uniforms.camera.rotateDirectionMat * right;
+	up      = uniforms.camera.rotateDirectionMat * up;
+	forward = uniforms.camera.rotateDirectionMat * forward;
+
+	return float3x3(right.zxy, up.zxy, forward.zxy);
+}
+
+// Ray direction in world-space
+inline float3 getRayDirection(float2 screenPosition, float3x3 viewBasis) {
+	// Screen position in [-1, 1], with positive Y = up
+	float2 uv = screenPosition * 2.0 - 1.0;
+	uv.y = -uv.y;
+	
+	return normalize(uv.x * viewBasis[0] +
+					 uv.y * viewBasis[1] +
+					 viewBasis[2]);
+}
+
 inline float2 getTriangleUV(float2 coordinates,
 							float2 uv0, float2 uv1, float2 uv2)
 {

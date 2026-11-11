@@ -515,25 +515,10 @@ kernel void reSTIR(texture2d<float, access::write>                        outIma
 				   device   Reservoir                                    *currentReservoirs         [[ buffer(RayTracingKernelCurrentReservoirIndex)          ]],
 				            uint2                                         tid                       [[ thread_position_in_grid                                ]])
 {
-	float2 deltaXY = float2(1.0) / float2(uniforms.resolution);
-
-	// Screen position in [0, 1]
-	float2 xy = (float2(tid) + uniforms.camera.jitter) * deltaXY;
-
-	float seed = getRandomSeed(xy, uniforms.frameNumber);
-
-	float frustumWidth = tan(radians(uniforms.camera.fov/2));
-	float frustumHeight = frustumWidth * uniforms.resolution.y / uniforms.resolution.x;
-	
-	// View-space directions, which then get transformed by the matrices (which expect view-space), then transposed to world-space.
-	// This should probably all be reworked somehow
-	float4 right   = float4(1.0, 0.0, 0.0, 1.0) * frustumWidth;
-	float4 up      = float4(0.0, 1.0, 0.0, 1.0) * frustumHeight;
-	float4 forward = float4(0.0, 0.0, 1.0, 1.0);
-
-	right   = uniforms.camera.rotateDirectionMat * right;
-	up      = uniforms.camera.rotateDirectionMat * up;
-	forward = uniforms.camera.rotateDirectionMat * forward;
+	float2 screenPosition = getScreenPosition(tid, uniforms);
+	float seed = getRandomSeed(screenPosition, uniforms.frameNumber);
+	float3x3 viewBasis = getViewBasis(uniforms);
+	float3 direction = getRayDirection(screenPosition, viewBasis);
 	
 	intersector<triangle_data, instancing> intersector;
 	RayTracer rayTracer{
@@ -551,16 +536,9 @@ kernel void reSTIR(texture2d<float, access::write>                        outIma
 		.motionData = &motionData,
 		.tid = tid,
 		.useReSTIR = true,
-		.forward = forward.zxy,
+		.forward = viewBasis[2],
 	};
 
-	// Screen position in [-1, 1], with positive Y = up
-	float2 uv = xy * 2.0 - 1.0;
-	uv.y = -uv.y;
-	
-	// Ray direction in world-space
-	float3 direction = normalize(uv.x * right.zxy + uv.y * up.zxy + forward.zxy);
-	
 	float3 color = rayTrace(float3(uniforms.camera.origin), direction, rayTracer, uniforms, seed);
 
 	outImage.write(float4(color, 1.0), tid);
