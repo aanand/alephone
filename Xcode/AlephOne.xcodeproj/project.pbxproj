@@ -2063,6 +2063,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 			target = 4FD2BBA22F36A35D00D4C540 /* libalephone */;
 		};
@@ -2070,6 +2071,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 			target = 4F9CAF602F39442500F91C02 /* libalephonesteam */;
 		};
@@ -2081,6 +2083,7 @@
 			buildPhase = 4F1330862F3734AA00B981C2 /* Sources */;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 		};
 		E2774A23305B3D37000F5556 /* PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet */ = {
@@ -2088,6 +2091,7 @@
 			buildPhase = AEC3C7CF09AD68AC003258E4 /* Sources */;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 		};
 		E2774A24305B3D37000F5556 /* PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet */ = {
@@ -2095,6 +2099,7 @@
 			buildPhase = 4FD2BBAA2F372CAB00D4C540 /* Sources */;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 		};
 		E2774A25305B3D37000F5556 /* PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet */ = {
@@ -2102,6 +2107,7 @@
 			buildPhase = 4F13316A2F37392400B981C2 /* Sources */;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 		};
 		E2774A26305B3D37000F5556 /* PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet */ = {
@@ -2109,6 +2115,7 @@
 			buildPhase = AEB4A1AF14296CAE00537AE7 /* Sources */;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 		};
 		E2774A28305B3D37000F5556 /* PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet */ = {
@@ -2116,6 +2123,7 @@
 			buildPhase = 4F9CB05E2F39442500F91C02 /* Sources */;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 		};
 		E2774A29305B3D37000F5556 /* PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet */ = {
@@ -2123,6 +2131,7 @@
 			buildPhase = AE120C752BC77645001873DD /* Sources */;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 		};
 		E2774A2A305B3D37000F5556 /* PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet */ = {
@@ -2130,6 +2139,7 @@
 			buildPhase = AE13210E2C1CB4D2009D34AA /* Sources */;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 		};
 		E2774A2B305B3D37000F5556 /* PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet */ = {
@@ -2137,6 +2147,7 @@
 			buildPhase = AEBDC5EA2C4DF0780026DFF1 /* Sources */;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 		};
 		E2774A2C305B3D37000F5556 /* PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet */ = {
@@ -2144,6 +2155,7 @@
 			buildPhase = AE8729BD2BD1FBEA00426095 /* Sources */;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 		};
 		E2774A2D305B3D37000F5556 /* PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet */ = {
@@ -2151,6 +2163,7 @@
 			buildPhase = 4F427E042F3761EB000FB3DA /* Sources */;
 			membershipExceptions = (
 				Shaders/Noise.h,
+				Shaders/RayTracer.h,
 			);
 		};
 /* End PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */

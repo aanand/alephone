@@ -7,13 +7,13 @@
 
 #include <metal_stdlib>
 using namespace metal;
-using namespace raytracing;
 
 #include "ShaderTypes.h"
 #include "Constants.h"
 #include "Noise.h"
 #include "Utils.h"
 #include "Sampling.h"
+#include "RayTracer.h"
 
 constant float M_CAP_TEMPORAL = 30.0;
 constant float M_CAP_SPATIAL = 500.0;
@@ -94,13 +94,8 @@ Reservoir combineReservoirs(Reservoir r1, Reservoir r2, thread float &seed) {
 	return s;
 }
 
-typedef intersector<triangle_data, instancing>::result_type RayTracingResult;
-
-struct RayTracer {
-	intersector<triangle_data, instancing> intersector;
-	instance_acceleration_structure accelerationStructure;
-	intersection_function_table<triangle_data, instancing> intersectionFunctionTable;
-	constant RayTracingData *perInstanceData;
+struct ReSTIRContext {
+	constant Uniforms *uniforms;
 	constant TextureArgs *emissionMaps;
 	constant LightSource *lightSources;
 	constant Reservoir *previousReservoirs;
@@ -114,50 +109,11 @@ struct RayTracer {
 	float3 forward; // Unit vector representing the player's look direction in world-space
 };
 
-RayTracingData getData(thread RayTracingResult &intersection, thread RayTracer &rayTracer) {
-	if (intersection.user_instance_id > 0) return rayTracer.perInstanceData[intersection.user_instance_id];
-	return *((const device RayTracingData*) intersection.primitive_data);
+uint32_t getPixelIndex(uint2 tid, constant Uniforms *uniforms) {
+	return tid.y * uniforms->resolution.x + tid.x;
 }
 
-uint32_t getPixelIndex(uint2 tid, constant Uniforms &uniforms) {
-	return tid.y * uniforms.resolution.x + tid.x;
-}
-
-RayTracingResult castRay(ray ray, uint mask, thread RayTracer &rayTracer) {
-	return rayTracer.intersector.intersect(ray, rayTracer.accelerationStructure, mask, rayTracer.intersectionFunctionTable);
-}
-
-RayTracingResult castRay(ray ray, thread RayTracer &rayTracer) {
-	return rayTracer.intersector.intersect(ray, rayTracer.accelerationStructure, MASK_ENABLED, rayTracer.intersectionFunctionTable);
-}
-
-RayTracingResult castRay(float3 origin, float3 direction, uint mask, thread RayTracer &rayTracer) {
-	ray ray;
-	ray.origin = origin;
-	ray.direction = direction;
-	ray.min_distance = rayEpsilon;
-	ray.max_distance = INFINITY;
-
-	return castRay(ray, mask, rayTracer);
-}
-
-RayTracingResult castRay(float3 origin, float3 direction, thread RayTracer &rayTracer) {
-	return castRay(origin, direction, MASK_ENABLED, rayTracer);
-}
-
-bool isVisible(float3 from, float3 to, thread RayTracer &rayTracer) {
-	ray ray;
-	ray.origin = from;
-	ray.direction = normalize(to - from);
-	ray.min_distance = rayEpsilon;
-	ray.max_distance = distance(from, to) - rayEpsilon;
-	
-	RayTracingResult result = castRay(ray, rayTracer);
-	
-	return result.type == intersection_type::none;
-}
-
-float3 getEmission(RayTracingResult intersection, float3 direction, thread RayTracer &rayTracer, constant Uniforms &uniforms) {
+float3 getEmission(RayTracingResult intersection, float3 direction, thread RayTracer &rayTracer, thread ReSTIRContext &context) {
 	if (intersection.type == intersection_type::none) {
 		return float3(0.0);
 	}
@@ -165,17 +121,17 @@ float3 getEmission(RayTracingResult intersection, float3 direction, thread RayTr
 	RayTracingData data = getData(intersection, rayTracer);
 	
 	if (data.surface.material.isLandscape) {
-		return sampleSky(uniforms.sky, direction);
+		return sampleSky(context.uniforms->sky, direction);
 	}
 
 	if (data.surface.textureIndex > 0) {
 		float2 uv = getUV(intersection, data);
-		texture2d<float> emissionMap = rayTracer.emissionMaps->textures[data.surface.textureIndex];
+		texture2d<float> emissionMap = context.emissionMaps->textures[data.surface.textureIndex];
 		float4 emission = emissionMap.sample(getSampler(data), uv);
 
 		float lightSourceMultiplier = 1.0;
 		if (data.surface.lightSourceIndex >= 0) {
-			lightSourceMultiplier = rayTracer.lightSources[data.surface.lightSourceIndex].intensity;
+			lightSourceMultiplier = context.lightSources[data.surface.lightSourceIndex].intensity;
 		}
 
 		return emission.rgb * emission.a * lightSourceMultiplier * EMISSION_MULTIPLIER;
@@ -190,7 +146,7 @@ float3 absorb(float3 absorption, float distance) {
 
 // Expects xV, nV and random to be set.
 // Sets xS, nS and Lo.
-bool collectDiffuseSample(thread Sample &sample, thread RayTracer &rayTracer, constant Uniforms &uniforms)
+bool collectDiffuseSample(thread Sample &sample, thread RayTracer &rayTracer, thread ReSTIRContext &context)
 {
 	float3 newDirection = sampleUnitHemisphereCosineWeighted(sample.random.xy, sample.nV);
 	RayTracingResult firstBounceResult = castRay(sample.xV, newDirection, MASK_SOLID, rayTracer);
@@ -201,11 +157,11 @@ bool collectDiffuseSample(thread Sample &sample, thread RayTracer &rayTracer, co
 	sample.xS = sample.xV + newDirection * firstBounceResult.distance;
 	sample.nS = getData(firstBounceResult, rayTracer).surface.normal;
 
-	float3 Lo = getEmission(firstBounceResult, newDirection, rayTracer, uniforms);
+	float3 Lo = getEmission(firstBounceResult, newDirection, rayTracer, context);
 	
 	float3 bounceDirection = sampleUnitHemisphereCosineWeighted(sample.random.zw, sample.nS);
 	RayTracingResult bounce = castRay(sample.xS, bounceDirection, rayTracer);
-	Lo += getEmission(bounce, bounceDirection, rayTracer, uniforms);
+	Lo += getEmission(bounce, bounceDirection, rayTracer, context);
 	
 	sample.Lo = Lo;
 	
@@ -225,9 +181,9 @@ Reservoir createInitialReservoir(Sample initialSample) {
 	return r;
 }
 
-bool acceptReuse(uint2 xy, thread RayTracer &rayTracer) {
-	float prevDepth = 1.0 / (1.0 - rayTracer.depthData->read(xy).r);
-	float currDepth = 1.0 / (1.0 - rayTracer.depthData->read(rayTracer.tid).r);
+bool acceptReuse(uint2 xy, thread ReSTIRContext &context) {
+	float prevDepth = 1.0 / (1.0 - context.depthData->read(xy).r);
+	float currDepth = 1.0 / (1.0 - context.depthData->read(context.tid).r);
 	float relativeDepthChange = abs((currDepth-prevDepth)/prevDepth);
 	
 	if (relativeDepthChange > REUSE_DEPTH_CHANGE_MAXIMUM) return false;
@@ -236,24 +192,23 @@ bool acceptReuse(uint2 xy, thread RayTracer &rayTracer) {
 }
 
 Reservoir reuseTemporalSample(thread Reservoir &r,
-							  thread RayTracer &rayTracer,
-							  constant Uniforms &uniforms,
+							  thread ReSTIRContext &context,
 							  thread float &seed)
 {
-	float2 motion = rayTracer.motionData->read(rayTracer.tid).xy;
+	float2 motion = context.motionData->read(context.tid).xy;
 
-	int prevX = (int)rayTracer.tid.x + round(motion.x);
-	int prevY = (int)rayTracer.tid.y + round(motion.y);
+	int prevX = (int)context.tid.x + round(motion.x);
+	int prevY = (int)context.tid.y + round(motion.y);
 
-	if (prevX < 0 || prevX >= (int)uniforms.resolution.x) return r;
-	if (prevY < 0 || prevY >= (int)uniforms.resolution.y) return r;
+	if (prevX < 0 || prevX >= (int)context.uniforms->resolution.x) return r;
+	if (prevY < 0 || prevY >= (int)context.uniforms->resolution.y) return r;
 
 	uint2 prevXY = uint2(prevX, prevY);
 	
-	if (!acceptReuse(prevXY, rayTracer)) return r;
+	if (!acceptReuse(prevXY, context)) return r;
 
-	uint32_t previousPixelIndex = getPixelIndex(prevXY, uniforms);
-	Reservoir p = rayTracer.previousReservoirs[previousPixelIndex];
+	uint32_t previousPixelIndex = getPixelIndex(prevXY, context.uniforms);
+	Reservoir p = context.previousReservoirs[previousPixelIndex];
 	p.M = min(p.M, M_CAP_TEMPORAL);
 	r = combineReservoirs(r, p, seed);
 	r.M = min(r.M, M_CAP_TEMPORAL);
@@ -262,8 +217,7 @@ Reservoir reuseTemporalSample(thread Reservoir &r,
 }
 
 Reservoir reuseSpatialSamples(thread Reservoir &r,
-							  thread RayTracer &rayTracer,
-							  constant Uniforms &uniforms,
+							  thread ReSTIRContext &context,
 							  thread float &seed)
 {
 	Reservoir spatialReservoir = r;
@@ -272,23 +226,23 @@ Reservoir reuseSpatialSamples(thread Reservoir &r,
 		int xOffset = floor(hash1(seed) * (SPATIAL_R * 2 + 1)) - SPATIAL_R;
 		int yOffset = floor(hash1(seed) * (SPATIAL_R * 2 + 1)) - SPATIAL_R;
 		
-		int x = (int)rayTracer.tid.x + xOffset;
-		if (x < 0 || x >= (int)uniforms.resolution.x) {
+		int x = (int)context.tid.x + xOffset;
+		if (x < 0 || x >= (int)context.uniforms->resolution.x) {
 			continue;
 		}
 
-		int y = (int)rayTracer.tid.y + yOffset;
-		if (y < 0 || y >= (int)uniforms.resolution.y) {
+		int y = (int)context.tid.y + yOffset;
+		if (y < 0 || y >= (int)context.uniforms->resolution.y) {
 			continue;
 		}
 		
 		uint2 xy = uint2(x, y);
-		if (!acceptReuse(xy, rayTracer)) {
+		if (!acceptReuse(xy, context)) {
 			continue;
 		}
 		
-		uint32_t neighborIndex = getPixelIndex(xy, uniforms);
-		Reservoir n = rayTracer.previousReservoirs[neighborIndex];
+		uint32_t neighborIndex = getPixelIndex(xy, context.uniforms);
+		Reservoir n = context.previousReservoirs[neighborIndex];
 		if (getTargetPDF(n.sample) > 0.0) {
 			spatialReservoir = combineReservoirs(spatialReservoir, n, seed);
 		}
@@ -316,7 +270,7 @@ SpecularSample collectSpecularSample(float3 xV, float3 nV,
 									 float3 incomingDirection,
 									 RayTracingData hitData,
 									 thread RayTracer &rayTracer,
-									 constant Uniforms &uniforms)
+									 thread ReSTIRContext &context)
 {
 	float contribution = getSpecularContribution(incomingDirection, nV, hitData.surface.material);
 
@@ -325,7 +279,7 @@ SpecularSample collectSpecularSample(float3 xV, float3 nV,
 		if (dot(outgoingDirection, hitData.surface.normal) > 0.0) {
 			RayTracingResult firstBounceResult = castRay(xV, outgoingDirection, rayTracer);
 			if (firstBounceResult.type != intersection_type::none) {
-				float3 color = getEmission(firstBounceResult, outgoingDirection, rayTracer, uniforms);
+				float3 color = getEmission(firstBounceResult, outgoingDirection, rayTracer, context);
 				return { .contribution = contribution, .color = color };
 			}
 		}
@@ -341,7 +295,7 @@ float3 collectRefractedSample(float3 xV, float3 nV,
 							  thread RayTracingResult &initialHitResult,
 							  thread RayTracingData &initialHitData,
 							  thread RayTracer &rayTracer,
-							  constant Uniforms &uniforms,
+							  thread ReSTIRContext &context,
 							  thread float &seed)
 {
 	float3 currentPosition = xV;
@@ -353,7 +307,7 @@ float3 collectRefractedSample(float3 xV, float3 nV,
 	float3 tcol = float3(0.0);
 	float3 fcol = float3(1.0);
 
-	bool isInMedium = uniforms.isInMedium;
+	bool isInMedium = context.uniforms->isInMedium;
 
 	int bounce = 0;
 	while (true) {
@@ -375,7 +329,7 @@ float3 collectRefractedSample(float3 xV, float3 nV,
 			
 			outgoingDirection = length(refractedDirection) < 0.5 ? reflect(currentDirection, currentNormal) : refractedDirection;
 		} else {
-			float3 emission = getEmission(currentResult, currentDirection, rayTracer, uniforms);
+			float3 emission = getEmission(currentResult, currentDirection, rayTracer, context);
 			tcol += fcol * emission;
 
 			if (currentData.surface.material.isLandscape) break;
@@ -407,7 +361,7 @@ float3 collectRefractedSample(float3 xV, float3 nV,
 
 float3 diffuseReSTIR(float3 xV, float3 nV, float3 albedo,
 					 thread RayTracer &rayTracer,
-					 constant Uniforms &uniforms,
+					 thread ReSTIRContext &context,
 					 thread float &seed)
 {
 	Sample initialSample = {
@@ -415,22 +369,22 @@ float3 diffuseReSTIR(float3 xV, float3 nV, float3 albedo,
 		.nV = nV,
 		.random = float4(hash2(seed), hash2(seed)),
 	};
-	if (!collectDiffuseSample(initialSample, rayTracer, uniforms)) {
+	if (!collectDiffuseSample(initialSample, rayTracer, context)) {
 		return float3(0.0);
 	}
 
 	Reservoir r = createInitialReservoir(initialSample);
 	float initialW = r.W;
 	
-	r = reuseTemporalSample(r, rayTracer, uniforms, seed);
+	r = reuseTemporalSample(r, context, seed);
 
-	uint32_t currentPixelIndex = getPixelIndex(rayTracer.tid, uniforms);
-	rayTracer.currentReservoirs[currentPixelIndex] = r;
+	uint32_t currentPixelIndex = getPixelIndex(context.tid, context.uniforms);
+	context.currentReservoirs[currentPixelIndex] = r;
 
-	r = reuseSpatialSamples(r, rayTracer, uniforms, seed);
+	r = reuseSpatialSamples(r, context, seed);
 
-	Sample finalSample = rayTracer.useReSTIR ? r.sample : initialSample;
-	float3 finalW = (rayTracer.useReSTIR ? r.W : initialW);
+	Sample finalSample = context.useReSTIR ? r.sample : initialSample;
+	float3 finalW = (context.useReSTIR ? r.W : initialW);
 	
 	if (!isVisible(xV, finalSample.xV, rayTracer)) {
 		return float3(0.0);
@@ -442,14 +396,14 @@ float3 diffuseReSTIR(float3 xV, float3 nV, float3 albedo,
 	return finalSample.Lo * cosTheta * brdf * finalW;
 }
 
-float3 samplePlayerLightEmission(float3 xV, float3 nV, thread RayTracer &rayTracer, constant Uniforms &uniforms) {
-	float3 playerLightPosition = getPlayerLightPosition(rayTracer.forward, uniforms);
+float3 samplePlayerLightEmission(float3 xV, float3 nV, thread RayTracer &rayTracer, thread ReSTIRContext &context) {
+	float3 playerLightPosition = getPlayerLightPosition(context.forward, context.uniforms);
 
 	if (!isVisible(xV, playerLightPosition, rayTracer)) {
 		return float3(0.0);
 	}
 	
-	float playerLightIntensity = getPlayerLightIntensity(uniforms, rayTracer.forward, xV);
+	float playerLightIntensity = getPlayerLightIntensity(context.uniforms, context.forward, xV);
 
 	float3 hitPointToLight = playerLightPosition - xV;
 	float angleWeight = clamp(dot(nV, normalize(hitPointToLight)), 0.0, 1.0);
@@ -458,7 +412,7 @@ float3 samplePlayerLightEmission(float3 xV, float3 nV, thread RayTracer &rayTrac
 	return playerLightIntensity * angleWeight * distanceWeight;
 }
 
-float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, constant Uniforms &uniforms, thread float &seed) {
+float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, thread ReSTIRContext &context, thread float &seed) {
 	RayTracingResult initialRayResult = castRay(origin, direction, rayTracer);
 	
 	if (initialRayResult.type == intersection_type::none) {
@@ -466,32 +420,32 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, co
 	}
 
 	RayTracingData initialHitData = getData(initialRayResult, rayTracer);
-	float3 directEmission = getEmission(initialRayResult, direction, rayTracer, uniforms);
+	float3 directEmission = getEmission(initialRayResult, direction, rayTracer, context);
 
 	if (initialHitData.surface.material.isLandscape) {
 		return directEmission;
 	}
 	
 	float3 xV = origin + (direction * initialRayResult.distance);
-	float3 nV = rayTracer.normalBuffer->read(rayTracer.tid).xyz * 2.0 - 1.0;
+	float3 nV = context.normalBuffer->read(context.tid).xyz * 2.0 - 1.0;
 
-	SpecularSample specular = collectSpecularSample(xV, nV, direction, initialHitData, rayTracer, uniforms);
+	SpecularSample specular = collectSpecularSample(xV, nV, direction, initialHitData, rayTracer, context);
 
 	if (initialHitData.surface.material.isTransparent) {
-		float3 refractedComponent = collectRefractedSample(xV, nV, direction, initialRayResult, initialHitData, rayTracer, uniforms, seed);
+		float3 refractedComponent = collectRefractedSample(xV, nV, direction, initialRayResult, initialHitData, rayTracer, context, seed);
 		return mix(refractedComponent, specular.color, specular.contribution);
 	}
 	
-	float3 playerLightEmission = samplePlayerLightEmission(xV, nV, rayTracer, uniforms);
+	float3 playerLightEmission = samplePlayerLightEmission(xV, nV, rayTracer, context);
 	
-	float3 albedo = uniforms.fullPathTracing ? rayTracer.albedoBuffer->read(rayTracer.tid).rgb : 1.0;
-	float3 diffuseComponent = diffuseReSTIR(xV, nV, albedo, rayTracer, uniforms, seed);
+	float3 albedo = context.uniforms->fullPathTracing ? context.albedoBuffer->read(context.tid).rgb : 1.0;
+	float3 diffuseComponent = diffuseReSTIR(xV, nV, albedo, rayTracer, context, seed);
 
 	float3 result = directEmission + (playerLightEmission * albedo) + mix(diffuseComponent, specular.color, specular.contribution);
 
 	// Apply absorption to the final result if we're underwater.
 	// This is inaccurate - it doesn't count for absorption in bounced light - but it's close enough.
-	if (uniforms.isInMedium) {
+	if (context.uniforms->isInMedium) {
 		result *= absorb(defaultAbsorption, initialRayResult.distance);
 	}
 	
@@ -524,6 +478,10 @@ kernel void reSTIR(texture2d<float, access::write>                        outIma
 		.accelerationStructure = accelerationStructure,
 		.intersectionFunctionTable = intersectionFunctionTable,
 		.perInstanceData = perInstanceData,
+	};
+	
+	ReSTIRContext context = {
+		.uniforms = &uniforms,
 		.emissionMaps = &emissionMaps,
 		.lightSources = &lightSources,
 		.previousReservoirs = previousReservoirs,
@@ -537,7 +495,7 @@ kernel void reSTIR(texture2d<float, access::write>                        outIma
 		.forward = viewBasis[2],
 	};
 
-	float3 color = rayTrace(float3(uniforms.camera.origin), direction, rayTracer, uniforms, seed);
+	float3 color = rayTrace(float3(uniforms.camera.origin), direction, rayTracer, context, seed);
 
 	outImage.write(float4(color, 1.0), tid);
 }

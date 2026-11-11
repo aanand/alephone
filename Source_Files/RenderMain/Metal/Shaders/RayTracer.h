@@ -1,0 +1,61 @@
+//
+//  RayTracer.metal
+//  libalephone
+//
+//  Created by Aanand Prasad on 11/11/2026.
+//
+
+#include <metal_stdlib>
+using namespace metal;
+using namespace raytracing;
+
+#include "ShaderTypes.h"
+#include "Constants.h"
+
+typedef intersector<triangle_data, instancing>::result_type RayTracingResult;
+
+struct RayTracer {
+	intersector<triangle_data, instancing> intersector;
+	instance_acceleration_structure accelerationStructure;
+	intersection_function_table<triangle_data, instancing> intersectionFunctionTable;
+	constant RayTracingData *perInstanceData;
+};
+
+inline RayTracingData getData(thread RayTracingResult &intersection, thread RayTracer &rayTracer) {
+	if (intersection.user_instance_id > 0) return rayTracer.perInstanceData[intersection.user_instance_id];
+	return *((const device RayTracingData*) intersection.primitive_data);
+}
+
+inline RayTracingResult castRay(ray ray, uint mask, thread RayTracer &rayTracer) {
+	return rayTracer.intersector.intersect(ray, rayTracer.accelerationStructure, mask, rayTracer.intersectionFunctionTable);
+}
+
+inline RayTracingResult castRay(ray ray, thread RayTracer &rayTracer) {
+	return rayTracer.intersector.intersect(ray, rayTracer.accelerationStructure, MASK_ENABLED, rayTracer.intersectionFunctionTable);
+}
+
+inline RayTracingResult castRay(float3 origin, float3 direction, uint mask, thread RayTracer &rayTracer) {
+	ray ray;
+	ray.origin = origin;
+	ray.direction = direction;
+	ray.min_distance = rayEpsilon;
+	ray.max_distance = INFINITY;
+
+	return castRay(ray, mask, rayTracer);
+}
+
+inline RayTracingResult castRay(float3 origin, float3 direction, thread RayTracer &rayTracer) {
+	return castRay(origin, direction, MASK_ENABLED, rayTracer);
+}
+
+inline bool isVisible(float3 from, float3 to, thread RayTracer &rayTracer) {
+	ray ray;
+	ray.origin = from;
+	ray.direction = normalize(to - from);
+	ray.min_distance = rayEpsilon;
+	ray.max_distance = distance(from, to) - rayEpsilon;
+	
+	RayTracingResult result = castRay(ray, rayTracer);
+	
+	return result.type == intersection_type::none;
+}
