@@ -79,6 +79,10 @@ API_AVAILABLE(macos(26.0))
 	
 	// Constants shared across all pipelines
 	id<MTLBuffer> uniformsBuffer;
+
+	// Light source intensities (shared by all ray-tracing passes)
+	id<MTLBuffer> lightSourcesBuffer;
+	NSUInteger lightSourceCount;
 }
 
 - (MetalRenderer *) initializeWithWindow:(SDL_Window *)sdlWindow width:(int)width height:(int)height {
@@ -216,11 +220,21 @@ API_AVAILABLE(macos(26.0))
 }
 
 -(void)updateLightSourceCount:(NSUInteger)count {
-	[rayTracer updateLightSourceCount:count];
+	lightSourceCount = count;
+
+	lightSourcesBuffer = [pipeline.device newBufferWithLength:sizeof(LightSource) * lightSourceCount
+													  options:MTLResourceStorageModeShared];
+	lightSourcesBuffer.label = @"lightSourcesBuffer";
+	
+	[rayTracer setLightSourcesBuffer:lightSourcesBuffer];
 }
 
--(void)updateLightSourceIntensities:(float *)intensities {
-	[rayTracer updateLightSourceIntensities:intensities];
+- (void)updateLightSourceIntensities:(float *)intensities {
+	LightSource *target = (LightSource*)lightSourcesBuffer.contents;
+	
+	for (NSUInteger i = 0; i < lightSourceCount; i++) {
+		target[i].intensity = intensities[i];
+	}
 }
 
 - (void) startUpdatingAllGeometry {

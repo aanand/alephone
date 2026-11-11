@@ -24,7 +24,6 @@
 	id<MTLBuffer> reservoirBufferB;
 
 	id<MTLBuffer> lightSourcesBuffer;
-	NSUInteger lightSourceCount;
 }
 
 -(void)dealloc {
@@ -176,27 +175,11 @@
 	return true;
 }
 
--(void)updateLightSourceCount:(NSUInteger)count {
-	lightSourceCount = count;
-
-	if (lightSourcesBuffer) {
-		[_residencySet removeAllocation:lightSourcesBuffer];
-	}
-	
-	lightSourcesBuffer = [_pipeline.device newBufferWithLength:sizeof(LightSource) * lightSourceCount
-													   options:MTLResourceStorageModeShared];
-	lightSourcesBuffer.label = @"lightSourcesBuffer";
-	
+-(void)setLightSourcesBuffer:(id<MTLBuffer>)newBuffer {
+	if (lightSourcesBuffer) [_residencySet removeAllocation:lightSourcesBuffer];
+	lightSourcesBuffer = newBuffer;
 	[_residencySet addAllocation:lightSourcesBuffer];
 	[_residencySet commit];
-}
-
-- (void)updateLightSourceIntensities:(float *)intensities {
-	LightSource *target = (LightSource*)lightSourcesBuffer.contents;
-	
-	for (NSUInteger i = 0; i < lightSourceCount; i++) {
-		target[i].intensity = intensities[i];
-	}
 }
 
 - (void) populateTextureArgumentBuffers {

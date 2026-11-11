@@ -45,8 +45,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (bool) compile;
 
-- (void) updateLightSourceCount:(NSUInteger)count;
-- (void) updateLightSourceIntensities:(float*)intensities;
+- (void) setLightSourcesBuffer:(id<MTLBuffer>)newBuffer;
 
 - (void) encode;
 
