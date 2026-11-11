@@ -75,14 +75,25 @@ struct GBuffer {
 	float2 motion [[ color(InitialRenderAttachmentMotion) ]];
 };
 
+float3 projectNormal(float3 texelNormal, float3 surfaceNormal, float4 surfaceTangent) {
+	float3 T = normalize(surfaceTangent.xyz);
+	float3 N = normalize(surfaceNormal);
+	float3 B = cross(T, N) * surfaceTangent.w;
+	float3x3 TBN = float3x3(T, B, N);
+	return normalize(TBN * texelNormal);
+}
+
 fragment GBuffer
 initialRenderFragmentShader(RasterizerData in [[stage_in]],
 							constant Uniforms &uniforms [[ buffer(InitialRenderFragmentShaderUniformsIndex) ]],
-							constant TextureArgs &textures [[ buffer(InitialRenderFragmentShaderAlbedoTexturesIndex) ]])
+							constant TextureArgs &textures [[ buffer(InitialRenderFragmentShaderAlbedoTexturesIndex) ]],
+							constant TextureArgs &normalMaps [[ buffer(InitialRenderFragmentShaderNormalMapsIndex) ]])
 {
 	texture2d<float> colorTexture = textures.textures[in.textureIndex];
+	texture2d<float> normalMap = normalMaps.textures[in.textureIndex];
+	sampler sam = getSampler(in.isSubstituteTexture);
 
-	float4 colorSample = colorTexture.sample(getSampler(in.isSubstituteTexture), in.textureCoordinate);
+	float4 colorSample = colorTexture.sample(sam, in.textureCoordinate);
 	if (colorSample.a < 0.5) {
 		discard_fragment();
 	}
@@ -91,7 +102,8 @@ initialRenderFragmentShader(RasterizerData in [[stage_in]],
 		colorSample = float4(1.0);
 	}
 
-	float3 normal = in.surfaceNormal * 0.5 + 0.5;
+	float3 texelNormal = normalMap.sample(sam, in.textureCoordinate).xyz * 2.0 - 1.0;
+	float3 normal = projectNormal(texelNormal, in.surfaceNormal, in.surfaceTangent);
 
 	float2 currentXY = in.position.xy / float2(uniforms.resolution) * 2.0 - 1.0;
 	float2 previousXY = in.previousPosition.xy / in.previousPosition.w;
@@ -104,7 +116,7 @@ initialRenderFragmentShader(RasterizerData in [[stage_in]],
 		.specularAlbedo = colorSample,
 		.roughness = 1.0,
 		.depth = in.position.z,
-		.normal = float4(normal, 1.0),
+		.normal = float4(normal * 0.5 + 0.5, 1.0),
 		.motion = motion,
 	};
 }

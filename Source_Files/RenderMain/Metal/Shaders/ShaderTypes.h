@@ -28,6 +28,7 @@ enum {
 enum {
 	InitialRenderFragmentShaderUniformsIndex,
 	InitialRenderFragmentShaderAlbedoTexturesIndex,
+	InitialRenderFragmentShaderNormalMapsIndex,
 	InitialRenderFragmentShader_NumBuffers,
 };
 
@@ -45,8 +46,6 @@ enum {
 	RayTracingKernelIntersectionFunctionTableIndex,
 	RayTracingKernelUniformsIndex,
 	RayTracingKernelPerInstanceDataIndex,
-	RayTracingKernelAlbedoTexturesIndex,
-	RayTracingKernelNormalMapsIndex,
 	RayTracingKernelEmissionMapsIndex,
 	RayTracingKernelLightSourcesIndex,
 	RayTracingKernelPreviousReservoirIndex,
@@ -55,6 +54,8 @@ enum {
 };
 
 enum {
+	RayTracingKernelAlbedoTextureIndex,
+	RayTracingKernelNormalTextureIndex,
 	RayTracingKernelDepthTextureIndex,
 	RayTracingKernelMotionTextureIndex,
 	RayTracingKernelOutImageIndex,

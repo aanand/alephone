@@ -22,8 +22,12 @@ const NSString *fragmentFunctionName = @"initialRenderFragmentShader";
 	id<MTLRenderPipelineState> pipelineState;
 	id<MTL4ArgumentTable> vertexArgumentTable;
 	id<MTL4ArgumentTable> fragmentArgumentTable;
+
 	id<MTLArgumentEncoder> albedoTextureArgumentEncoder;
+	id<MTLArgumentEncoder> normalTextureArgumentEncoder;
 	id<MTLBuffer> albedoTextureArgumentBuffer;
+	id<MTLBuffer> normalTextureArgumentBuffer;
+
 	id<MTLDepthStencilState> depthStencilState;
 }
 
@@ -118,17 +122,13 @@ const NSString *fragmentFunctionName = @"initialRenderFragmentShader";
 	
 	NSMutableSet<id<MTLTexture>> *tmpTextures = [NSMutableSet setWithArray:@[
 		_diffuseAlbedoTexture,
+		_normalTexture,
 		_depthTexture,
 		_motionTexture,
 	]];
 	
-	if (_postProcessingType == WaveletDenoise) {
-		[tmpTextures addObject:_normalTexture];
-	}
-
 	if (_postProcessingType == TemporalDenoisedUpscale) {
 		[tmpTextures addObjectsFromArray:@[
-			_normalTexture,
 			_specularAlbedoTexture,
 			_roughnessTexture,
 		]];
@@ -235,12 +235,20 @@ const NSString *fragmentFunctionName = @"initialRenderFragmentShader";
 	}
 	
 	id<MTLFunction> fragmentFunction = [_pipeline.defaultLibrary newFunctionWithName:[fragmentFunctionName copy]];
+
 	albedoTextureArgumentEncoder = [fragmentFunction newArgumentEncoderWithBufferIndex:InitialRenderFragmentShaderAlbedoTexturesIndex];
-	albedoTextureArgumentEncoder.label = @"albedoTextureArgumentEncoder";
+	albedoTextureArgumentEncoder.label = @"[InitialRender] albedoTextureArgumentEncoder";
 	albedoTextureArgumentBuffer = [_pipeline.device newBufferWithLength:albedoTextureArgumentEncoder.encodedLength
 																options:MTLResourceStorageModeShared];
 	[albedoTextureArgumentEncoder setArgumentBuffer:albedoTextureArgumentBuffer offset:0];
 	[_residencySet addAllocation:albedoTextureArgumentBuffer];
+
+	normalTextureArgumentEncoder = [fragmentFunction newArgumentEncoderWithBufferIndex:InitialRenderFragmentShaderNormalMapsIndex];
+	normalTextureArgumentEncoder.label = @"[InitialRender] normalTextureArgumentEncoder";
+	normalTextureArgumentBuffer = [_pipeline.device newBufferWithLength:normalTextureArgumentEncoder.encodedLength
+																options:MTLResourceStorageModeShared];
+	[normalTextureArgumentEncoder setArgumentBuffer:normalTextureArgumentBuffer offset:0];
+	[_residencySet addAllocation:normalTextureArgumentBuffer];
 
 	return true;
 }
@@ -258,6 +266,10 @@ const NSString *fragmentFunctionName = @"initialRenderFragmentShader";
 		id<MTLTexture> albedoTexture = _textureManager.albedoTextures[_textureManager.textureIDs[i]];
 		[albedoTextureArgumentEncoder setTexture:albedoTexture atIndex:i];
 		[_residencySet addAllocation:albedoTexture];
+		
+		id<MTLTexture> normalTexture = _textureManager.normalMaps[_textureManager.textureIDs[i]];
+		[normalTextureArgumentEncoder setTexture:normalTexture atIndex:i];
+		[_residencySet addAllocation:normalTexture];
 	}
 	[_residencySet commit];
 
@@ -329,6 +341,7 @@ const NSString *fragmentFunctionName = @"initialRenderFragmentShader";
 
 	[fragmentArgumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:InitialRenderFragmentShaderUniformsIndex];
 	[fragmentArgumentTable setAddress:albedoTextureArgumentBuffer.gpuAddress atIndex:InitialRenderFragmentShaderAlbedoTexturesIndex];
+	[fragmentArgumentTable setAddress:normalTextureArgumentBuffer.gpuAddress atIndex:InitialRenderFragmentShaderNormalMapsIndex];
 
 	[renderPassEncoder setArgumentTable:vertexArgumentTable atStages:MTLRenderStageVertex];
 	[renderPassEncoder setArgumentTable:fragmentArgumentTable atStages:MTLRenderStageFragment];

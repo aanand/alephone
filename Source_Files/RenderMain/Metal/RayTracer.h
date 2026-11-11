@@ -12,6 +12,7 @@
 #import "MetalPipeline.h"
 #import "GeometryManager.h"
 #import "TextureManager.h"
+#import "InitialRender.h"
 #import "View.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -24,12 +25,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) View *view;
 @property (nonatomic) GeometryManager *geometryManager;
 @property (nonatomic) TextureManager *textureManager;
+@property (nonatomic) InitialRender *initialRender;
 
 // Inputs
 
 @property (nonatomic) id<MTLBuffer> uniformsBuffer;
-@property (nonatomic) id<MTLTexture> depthTexture;
-@property (nonatomic) id<MTLTexture> motionTexture;
 
 // Control flow
 

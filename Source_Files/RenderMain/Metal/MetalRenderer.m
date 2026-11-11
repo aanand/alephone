@@ -136,8 +136,7 @@ API_AVAILABLE(macos(26.0))
 	rayTracer.textureManager = textureManager;
 	rayTracer.geometryManager = geometryManager;
 	rayTracer.uniformsBuffer = uniformsBuffer;
-	rayTracer.depthTexture = initialRender.depthTexture;
-	rayTracer.motionTexture = initialRender.motionTexture;
+	rayTracer.initialRender = initialRender;
 	rayTracer.fenceToAwait = initialPassFence;
 	rayTracer.fenceToUpdate = rayTracingFence;
 	

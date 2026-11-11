@@ -15,11 +15,9 @@
 	id<MTLIntersectionFunctionTable> intersectionFunctionTable;
 
 	id<MTLArgumentEncoder> albedoTextureArgumentEncoder;
-	id<MTLArgumentEncoder> normalMapArgumentEncoder;
 	id<MTLArgumentEncoder> emissionMapArgumentEncoder;
 
 	id<MTLBuffer> albedoTextureArgumentBuffer;
-	id<MTLBuffer> normalMapArgumentBuffer;
 	id<MTLBuffer> emissionMapArgumentBuffer;
 
 	id<MTLBuffer> reservoirBufferA;
@@ -58,6 +56,15 @@
 	NSAssert(_geometryManager.topLevelIAS != nil, @"topLevelIAS is not set");
 	[_residencySet addAllocation:_geometryManager.perInstanceDataBuffer];
 	[_residencySet addAllocation:_geometryManager.topLevelIAS];
+	
+	NSAssert(_initialRender.diffuseAlbedoTexture != nil, @"diffuseAlbedoTexture is not set");
+	[_residencySet addAllocation:_initialRender.diffuseAlbedoTexture];
+	NSAssert(_initialRender.normalTexture != nil, @"normalTexture is not set");
+	[_residencySet addAllocation:_initialRender.normalTexture];
+	NSAssert(_initialRender.depthTexture != nil, @"depthTexture is not set");
+	[_residencySet addAllocation:_initialRender.depthTexture];
+	NSAssert(_initialRender.motionTexture != nil, @"motionTexture is not set");
+	[_residencySet addAllocation:_initialRender.motionTexture];
 
 	NSUInteger numPixels = _view.viewportSize.x * _view.viewportSize.y;
 	reservoirBufferA = [_pipeline.device newBufferWithLength:sizeof(Reservoir) * numPixels options:MTLResourceStorageModeShared];
@@ -92,22 +99,6 @@
 	NSError *error;
 	id<MTLFunction> function = [_pipeline.defaultLibrary newFunctionWithName:@"reSTIR"];
 	
-	albedoTextureArgumentEncoder = [function newArgumentEncoderWithBufferIndex:RayTracingKernelAlbedoTexturesIndex];
-	albedoTextureArgumentEncoder.label = @"[RayTracer] albedoTextureArgumentEncoder";
-	albedoTextureArgumentBuffer = [_pipeline.device newBufferWithLength:albedoTextureArgumentEncoder.encodedLength
-															   options:MTLResourceStorageModeShared];
-	albedoTextureArgumentBuffer.label = @"[RayTracer] albedoTextureArgumentBuffer";
-	[albedoTextureArgumentEncoder setArgumentBuffer:albedoTextureArgumentBuffer offset:0];
-	[_residencySet addAllocation:albedoTextureArgumentBuffer];
-
-	normalMapArgumentEncoder = [function newArgumentEncoderWithBufferIndex:RayTracingKernelNormalMapsIndex];
-	normalMapArgumentEncoder.label = @"[RayTracer] normalMapArgumentEncoder";
-	normalMapArgumentBuffer = [_pipeline.device newBufferWithLength:normalMapArgumentEncoder.encodedLength
-														   options:MTLResourceStorageModeShared];
-	normalMapArgumentBuffer.label = @"[RayTracer] normalMapArgumentBuffer";
-	[normalMapArgumentEncoder setArgumentBuffer:normalMapArgumentBuffer offset:0];
-	[_residencySet addAllocation:normalMapArgumentBuffer];
-
 	emissionMapArgumentEncoder = [function newArgumentEncoderWithBufferIndex:RayTracingKernelEmissionMapsIndex];
 	emissionMapArgumentEncoder.label = @"[RayTracer] emissionMapArgumentEncoder";
 	emissionMapArgumentBuffer = [_pipeline.device newBufferWithLength:emissionMapArgumentEncoder.encodedLength
@@ -127,6 +118,14 @@
 		return false;
 	}
 	
+	albedoTextureArgumentEncoder = [intersectionFunction newArgumentEncoderWithBufferIndex:AlphaTestAlbedoTexturesIndex];
+	albedoTextureArgumentEncoder.label = @"[RayTracer] albedoTextureArgumentEncoder";
+	albedoTextureArgumentBuffer = [_pipeline.device newBufferWithLength:albedoTextureArgumentEncoder.encodedLength
+															   options:MTLResourceStorageModeShared];
+	albedoTextureArgumentBuffer.label = @"[RayTracer] albedoTextureArgumentBuffer";
+	[albedoTextureArgumentEncoder setArgumentBuffer:albedoTextureArgumentBuffer offset:0];
+	[_residencySet addAllocation:albedoTextureArgumentBuffer];
+
 	MTLLinkedFunctions *linkedFunctions = [MTLLinkedFunctions new];
 	linkedFunctions.functions = @[ intersectionFunction ];
 
@@ -202,21 +201,17 @@
 
 - (void) populateTextureArgumentBuffers {
 	[albedoTextureArgumentEncoder setArgumentBuffer:albedoTextureArgumentBuffer offset:0];
-	[normalMapArgumentEncoder setArgumentBuffer:normalMapArgumentBuffer offset:0];
 	[emissionMapArgumentEncoder setArgumentBuffer:emissionMapArgumentBuffer offset:0];
 
 	for (NSUInteger i = 0; i < _textureManager.textureIDs.count; i++) {
 		NSString *textureID = _textureManager.textureIDs[i];
 		id<MTLTexture> albedoTexture = _textureManager.albedoTextures[textureID];
-		id<MTLTexture> normalMap = _textureManager.normalMaps[textureID];
 		id<MTLTexture> emissionMap = _textureManager.emissionMaps[textureID];
 
 		[albedoTextureArgumentEncoder setTexture:albedoTexture atIndex:i];
-		[normalMapArgumentEncoder setTexture:normalMap atIndex:i];
 		[emissionMapArgumentEncoder setTexture:emissionMap atIndex:i];
 
 		[_residencySet addAllocation:albedoTexture];
-		[_residencySet addAllocation:normalMap];
 		[_residencySet addAllocation:emissionMap];
 	}
 
@@ -245,8 +240,6 @@
 
 	[argumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:RayTracingKernelUniformsIndex];
 	[argumentTable setAddress:_geometryManager.perInstanceDataBuffer.gpuAddress atIndex:RayTracingKernelPerInstanceDataIndex];
-	[argumentTable setAddress:albedoTextureArgumentBuffer.gpuAddress atIndex:RayTracingKernelAlbedoTexturesIndex];
-	[argumentTable setAddress:normalMapArgumentBuffer.gpuAddress atIndex:RayTracingKernelNormalMapsIndex];
 	[argumentTable setAddress:emissionMapArgumentBuffer.gpuAddress atIndex:RayTracingKernelEmissionMapsIndex];
 	[argumentTable setAddress:lightSourcesBuffer.gpuAddress atIndex:RayTracingKernelLightSourcesIndex];
 
@@ -258,8 +251,10 @@
 		[argumentTable setAddress:reservoirBufferA.gpuAddress atIndex:RayTracingKernelCurrentReservoirIndex];
 	}
 
-	[argumentTable setTexture:_depthTexture.gpuResourceID atIndex:RayTracingKernelDepthTextureIndex];
-	[argumentTable setTexture:_motionTexture.gpuResourceID atIndex:RayTracingKernelMotionTextureIndex];
+	[argumentTable setTexture:_initialRender.diffuseAlbedoTexture.gpuResourceID atIndex:RayTracingKernelAlbedoTextureIndex];
+	[argumentTable setTexture:_initialRender.normalTexture.gpuResourceID atIndex:RayTracingKernelNormalTextureIndex];
+	[argumentTable setTexture:_initialRender.depthTexture.gpuResourceID atIndex:RayTracingKernelDepthTextureIndex];
+	[argumentTable setTexture:_initialRender.motionTexture.gpuResourceID atIndex:RayTracingKernelMotionTextureIndex];
 	[argumentTable setTexture:_outputTexture.gpuResourceID atIndex:RayTracingKernelOutImageIndex];
 	[encoder setArgumentTable:argumentTable];
 	

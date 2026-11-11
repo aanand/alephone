@@ -103,12 +103,12 @@ struct RayTracer {
 	instance_acceleration_structure accelerationStructure;
 	intersection_function_table<triangle_data, instancing> intersectionFunctionTable;
 	constant RayTracingData *perInstanceData;
-	constant TextureArgs *textures;
-	constant TextureArgs *normalMaps;
 	constant TextureArgs *emissionMaps;
 	constant LightSource *lightSources;
 	constant Reservoir *previousReservoirs;
 	device Reservoir *currentReservoirs;
+	thread texture2d<float> *albedoBuffer;
+	thread texture2d<float> *normalBuffer;
 	thread texture2d<float> *depthData;
 	thread texture2d<float> *motionData;
 	uint2 tid;
@@ -186,50 +186,6 @@ float3 getEmission(RayTracingResult intersection, float3 direction, thread RayTr
 	return float3(0.0);
 }
 
-float3 getAlbedo(RayTracingResult intersection, thread RayTracer &rayTracer) {
-	if (intersection.type == intersection_type::none) {
-		return float3(0.0);
-	}
-	
-	RayTracingData data = getData(intersection, rayTracer);
-	
-	if (data.surface.material.isLandscape) {
-		return float3(1.0);
-	}
-	
-	uint32_t textureIndex = data.surface.textureIndex;
-	if (textureIndex > 0) {
-		float2 uv = getUV(intersection, data);
-		texture2d<float> texture = rayTracer.textures->textures[textureIndex];
-		return texture.sample(getSampler(data), uv).rgb;
-	}
-	
-	return float3(0.0);
-}
-
-float3 getNormal(RayTracingResult intersection, thread RayTracer &rayTracer) {
-	if (intersection.type == intersection_type::none) {
-		return float3(0.0, 0.0, 1.0);
-	}
-	
-	RayTracingData data = getData(intersection, rayTracer);
-
-	if (data.surface.textureIndex == 0 || length(data.surface.tangent) == 0.0) {
-		return data.surface.normal;
-	}
-
-	texture2d<float> normalMap = rayTracer.normalMaps->textures[data.surface.textureIndex];
-	float2 uv = getUV(intersection, data);
-	float3 texelNormal = normalMap.sample(getSampler(data), uv).xyz * 2.0 - 1.0;
-
-	float3 T = normalize(data.surface.tangent.xyz);
-	float3 N = normalize(data.surface.normal);
-	float3 B = cross(T, N) * data.surface.tangent.w;
-	float3x3 TBN = float3x3(T, B, N);
-
-	return normalize(TBN * texelNormal);
-}
-
 float3 absorb(float3 absorption, float distance) {
 	return exp(-absorption * distance / worldOne);
 }
@@ -249,10 +205,9 @@ bool collectDiffuseSample(thread Sample &sample, thread RayTracer &rayTracer, co
 
 	float3 Lo = getEmission(firstBounceResult, newDirection, rayTracer, uniforms);
 	
-	float3 albedo = getAlbedo(firstBounceResult, rayTracer);
 	float3 bounceDirection = sampleUnitHemisphereCosineWeighted(sample.random.zw, sample.nS);
 	RayTracingResult bounce = castRay(sample.xS, bounceDirection, rayTracer);
-	Lo += albedo * getEmission(bounce, bounceDirection, rayTracer, uniforms);
+	Lo += getEmission(bounce, bounceDirection, rayTracer, uniforms);
 	
 	sample.Lo = Lo;
 	
@@ -427,10 +382,10 @@ float3 collectRefractedSample(float3 xV, float3 nV,
 
 			if (currentData.surface.material.isLandscape) break;
 
-			float3 albedo = getAlbedo(currentResult, rayTracer);
-			fcol *= albedo;
+//			float3 albedo = getAlbedo(currentResult, rayTracer);
+//			fcol *= albedo;
 			
-			outgoingDirection = sampleUnitHemisphereCosineWeighted(hash2(seed), getNormal(currentResult, rayTracer));
+			outgoingDirection = sampleUnitHemisphereCosineWeighted(hash2(seed), currentNormal);
 		}
 		
 		if (bounce >= 3) break;
@@ -439,7 +394,7 @@ float3 collectRefractedSample(float3 xV, float3 nV,
 		if (result.type == intersection_type::none) break;
 
 		RayTracingData data = getData(result, rayTracer);
-		float3 normal = getNormal(result, rayTracer);
+		float3 normal = data.surface.normal;
 		
 		currentPosition = currentPosition + outgoingDirection * result.distance;
 		currentNormal = normal;
@@ -520,7 +475,7 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, co
 	}
 	
 	float3 xV = origin + (direction * initialRayResult.distance);
-	float3 nV = getNormal(initialRayResult, rayTracer);
+	float3 nV = rayTracer.normalBuffer->read(rayTracer.tid).xyz * 2.0 - 1.0;
 
 	SpecularSample specular = collectSpecularSample(xV, nV, direction, initialHitData, rayTracer, uniforms);
 
@@ -531,7 +486,7 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, co
 	
 	float3 playerLightEmission = samplePlayerLightEmission(xV, nV, rayTracer, uniforms);
 	
-	float3 albedo = uniforms.fullPathTracing ? getAlbedo(initialRayResult, rayTracer) : 1.0;
+	float3 albedo = uniforms.fullPathTracing ? rayTracer.albedoBuffer->read(rayTracer.tid).rgb : 1.0;
 	float3 diffuseComponent = diffuseReSTIR(xV, nV, albedo, rayTracer, uniforms, seed);
 
 	float3 result = directEmission + (playerLightEmission * albedo) + mix(diffuseComponent, specular.color, specular.contribution);
@@ -546,14 +501,14 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, co
 }
 
 kernel void reSTIR(texture2d<float, access::write>                        outImage                  [[ texture(RayTracingKernelOutImageIndex)                 ]],
+				   texture2d<float>                                       albedoBuffer              [[ texture(RayTracingKernelAlbedoTextureIndex)            ]],
+				   texture2d<float>                                       normalBuffer              [[ texture(RayTracingKernelNormalTextureIndex)            ]],
 				   texture2d<float>                                       depthData                 [[ texture(RayTracingKernelDepthTextureIndex)             ]],
 				   texture2d<float>                                       motionData                [[ texture(RayTracingKernelMotionTextureIndex)            ]],
 				   instance_acceleration_structure                        accelerationStructure     [[ buffer(RayTracingKernelAccelerationStructureIndex)     ]],
 				   intersection_function_table<triangle_data, instancing> intersectionFunctionTable [[ buffer(RayTracingKernelIntersectionFunctionTableIndex) ]],
 				   constant Uniforms                                     &uniforms                  [[ buffer(RayTracingKernelUniformsIndex)                  ]],
 				   constant RayTracingData                               *perInstanceData           [[ buffer(RayTracingKernelPerInstanceDataIndex)           ]],
-				   constant TextureArgs                                  &textures                  [[ buffer(RayTracingKernelAlbedoTexturesIndex)            ]],
-				   constant TextureArgs                                  &normalMaps                [[ buffer(RayTracingKernelNormalMapsIndex)                ]],
 				   constant TextureArgs                                  &emissionMaps              [[ buffer(RayTracingKernelEmissionMapsIndex)              ]],
 				   constant LightSource                                  &lightSources              [[ buffer(RayTracingKernelLightSourcesIndex)              ]],
 				   constant Reservoir                                    *previousReservoirs        [[ buffer(RayTracingKernelPreviousReservoirIndex)         ]],
@@ -586,12 +541,12 @@ kernel void reSTIR(texture2d<float, access::write>                        outIma
 		.accelerationStructure = accelerationStructure,
 		.intersectionFunctionTable = intersectionFunctionTable,
 		.perInstanceData = perInstanceData,
-		.textures = &textures,
-		.normalMaps = &normalMaps,
 		.emissionMaps = &emissionMaps,
 		.lightSources = &lightSources,
 		.previousReservoirs = previousReservoirs,
 		.currentReservoirs = currentReservoirs,
+		.albedoBuffer = &albedoBuffer,
+		.normalBuffer = &normalBuffer,
 		.depthData = &depthData,
 		.motionData = &motionData,
 		.tid = tid,
