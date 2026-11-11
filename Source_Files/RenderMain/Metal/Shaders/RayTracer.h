@@ -59,3 +59,37 @@ inline bool isVisible(float3 from, float3 to, thread RayTracer &rayTracer) {
 	
 	return result.type == intersection_type::none;
 }
+
+inline float3 getEmission(RayTracingResult intersection,
+						  float3 direction,
+						  thread RayTracer &rayTracer,
+						  constant Uniforms *uniforms,
+						  constant TextureArgs *emissionMaps,
+						  constant LightSource *lightSources)
+{
+	if (intersection.type == intersection_type::none) {
+		return float3(0.0);
+	}
+	
+	RayTracingData data = getData(intersection, rayTracer);
+	
+	if (data.surface.material.isLandscape) {
+		return sampleSky(uniforms->sky, direction);
+	}
+
+	if (data.surface.textureIndex > 0) {
+		float2 uv = getUV(intersection, data);
+		texture2d<float> emissionMap = emissionMaps->textures[data.surface.textureIndex];
+		float4 emission = emissionMap.sample(getSampler(data), uv);
+
+		float lightSourceMultiplier = 1.0;
+		if (data.surface.lightSourceIndex >= 0) {
+			lightSourceMultiplier = lightSources[data.surface.lightSourceIndex].intensity;
+		}
+
+		return emission.rgb * emission.a * lightSourceMultiplier * EMISSION_MULTIPLIER;
+	}
+	
+	return float3(0.0);
+}
+

@@ -113,35 +113,21 @@ uint32_t getPixelIndex(uint2 tid, constant Uniforms *uniforms) {
 	return tid.y * uniforms->resolution.x + tid.x;
 }
 
-float3 getEmission(RayTracingResult intersection, float3 direction, thread RayTracer &rayTracer, thread ReSTIRContext &context) {
-	if (intersection.type == intersection_type::none) {
-		return float3(0.0);
-	}
-	
-	RayTracingData data = getData(intersection, rayTracer);
-	
-	if (data.surface.material.isLandscape) {
-		return sampleSky(context.uniforms->sky, direction);
-	}
-
-	if (data.surface.textureIndex > 0) {
-		float2 uv = getUV(intersection, data);
-		texture2d<float> emissionMap = context.emissionMaps->textures[data.surface.textureIndex];
-		float4 emission = emissionMap.sample(getSampler(data), uv);
-
-		float lightSourceMultiplier = 1.0;
-		if (data.surface.lightSourceIndex >= 0) {
-			lightSourceMultiplier = context.lightSources[data.surface.lightSourceIndex].intensity;
-		}
-
-		return emission.rgb * emission.a * lightSourceMultiplier * EMISSION_MULTIPLIER;
-	}
-	
-	return float3(0.0);
-}
-
 float3 absorb(float3 absorption, float distance) {
 	return exp(-absorption * distance / worldOne);
+}
+
+float3 getEmission(RayTracingResult intersection,
+				   float3 direction,
+				   thread RayTracer &rayTracer,
+				   thread ReSTIRContext &context)
+{
+	return getEmission(intersection,
+					   direction,
+					   rayTracer,
+					   context.uniforms,
+					   context.emissionMaps,
+					   context.lightSources);
 }
 
 // Expects xV, nV and random to be set.
