@@ -23,6 +23,7 @@
 #include "TextureManager.h"
 #include "InitialRender.h"
 #include "RayTracer.h"
+#include "SpecularPass.h"
 #include "PostProcessor.h"
 #include "FinalRender.h"
 #include "LoadingScreen.h"
@@ -68,6 +69,7 @@ API_AVAILABLE(macos(26.0))
 
 	InitialRender *initialRender;
 	RayTracer *rayTracer;
+	SpecularPass *specularPass;
 	PostProcessor *postProcessor;
 	FinalRender *finalRender;
 	LoadingScreen *loadingScreen;
@@ -75,6 +77,7 @@ API_AVAILABLE(macos(26.0))
 	
 	id<MTLFence> initialPassFence;
 	id<MTLFence> rayTracingFence;
+	id<MTLFence> specularPassFence;
 	id<MTLFence> postProcessingPassFence;
 	
 	// Constants shared across all pipelines
@@ -109,6 +112,7 @@ API_AVAILABLE(macos(26.0))
 
 	initialPassFence = [pipeline.device newFence];
 	rayTracingFence = [pipeline.device newFence];
+	specularPassFence = [pipeline.device newFence];
 	postProcessingPassFence = [pipeline.device newFence];
 	
 	textureManager = [[TextureManager alloc] init];
@@ -147,6 +151,20 @@ API_AVAILABLE(macos(26.0))
 	if (![rayTracer compile]) {
 		return nil;
 	}
+	
+	specularPass = [[SpecularPass alloc] init];
+	specularPass.pipeline = pipeline;
+	specularPass.view = _view;
+	specularPass.textureManager = textureManager;
+	specularPass.geometryManager = geometryManager;
+	specularPass.uniformsBuffer = uniformsBuffer;
+	specularPass.initialRender = initialRender;
+	specularPass.fenceToAwait = initialPassFence;
+	specularPass.fenceToUpdate = specularPassFence;
+	
+	if (![specularPass compile]) {
+		return nil;
+	}
 
 	postProcessor = [[PostProcessor alloc] init];
 	postProcessor.pipeline = pipeline;
@@ -164,6 +182,7 @@ API_AVAILABLE(macos(26.0))
 	finalRender.view = _view;
 	finalRender.postProcessingType = POST_PROCESSING_TYPE;
 	finalRender.diffuseAlbedoTexture = initialRender.diffuseAlbedoTexture;
+	finalRender.specularPassOutputTexture = specularPass.outputTexture;
 	finalRender.rayTracingOutputTexture = rayTracer.outputTexture;
 	finalRender.postProcessingScratchTexture = postProcessor.scratchTexture;
 	finalRender.postProcessingOutputTexture = postProcessor.outputTexture;
@@ -227,6 +246,7 @@ API_AVAILABLE(macos(26.0))
 	lightSourcesBuffer.label = @"lightSourcesBuffer";
 	
 	[rayTracer setLightSourcesBuffer:lightSourcesBuffer];
+	[specularPass setLightSourcesBuffer:lightSourcesBuffer];
 }
 
 - (void)updateLightSourceIntensities:(float *)intensities {
@@ -315,6 +335,7 @@ API_AVAILABLE(macos(26.0))
 	[pipeline begin];
 	[initialRender encode];
 	[rayTracer encode];
+	[specularPass encode];
 	[pipeline end];
 
 	timing.FirstPass = [firstPassStart timeIntervalSinceNow] * -1000.0;

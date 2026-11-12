@@ -42,24 +42,40 @@ enum {
 };
 
 enum {
-	RayTracingKernelAccelerationStructureIndex,
-	RayTracingKernelIntersectionFunctionTableIndex,
-	RayTracingKernelUniformsIndex,
-	RayTracingKernelPerInstanceDataIndex,
-	RayTracingKernelEmissionMapsIndex,
-	RayTracingKernelLightSourcesIndex,
-	RayTracingKernelPreviousReservoirIndex,
-	RayTracingKernelCurrentReservoirIndex,
-	RayTracingKernel_NumBuffers,
+	DiffuseKernelAccelerationStructureIndex,
+	DiffuseKernelIntersectionFunctionTableIndex,
+	DiffuseKernelUniformsIndex,
+	DiffuseKernelPerInstanceDataIndex,
+	DiffuseKernelEmissionMapsIndex,
+	DiffuseKernelLightSourcesIndex,
+	DiffuseKernelPreviousReservoirIndex,
+	DiffuseKernelCurrentReservoirIndex,
+	DiffuseKernel_NumBuffers,
 };
 
 enum {
-	RayTracingKernelAlbedoTextureIndex,
-	RayTracingKernelNormalTextureIndex,
-	RayTracingKernelDepthTextureIndex,
-	RayTracingKernelMotionTextureIndex,
-	RayTracingKernelOutImageIndex,
-	RayTracingKernel_NumTextures,
+	DiffuseKernelAlbedoTextureIndex,
+	DiffuseKernelNormalTextureIndex,
+	DiffuseKernelDepthTextureIndex,
+	DiffuseKernelMotionTextureIndex,
+	DiffuseKernelOutImageIndex,
+	DiffuseKernel_NumTextures,
+};
+
+enum {
+	SpecularKernelAccelerationStructureIndex,
+	SpecularKernelIntersectionFunctionTableIndex,
+	SpecularKernelUniformsIndex,
+	SpecularKernelPerInstanceDataIndex,
+	SpecularKernelEmissionMapsIndex,
+	SpecularKernelLightSourcesIndex,
+	SpecularKernel_NumBuffers,
+};
+
+enum {
+	SpecularKernelNormalTextureIndex,
+	SpecularKernelOutImageIndex,
+	SpecularKernel_NumTextures,
 };
 
 enum {
@@ -101,6 +117,7 @@ enum {
 enum {
 	FinalRenderFragmentShaderAlbedoTextureIndex,
 	FinalRenderFragmentShaderRayTracingTextureIndex,
+	FinalRenderFragmentShaderSpecularPassTextureIndex,
 	FinalRenderFragmentShaderHUDTextureIndex,
 	FinalRenderFragmentShader_NumTextures,
 };

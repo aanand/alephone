@@ -240,40 +240,6 @@ Reservoir reuseSpatialSamples(thread Reservoir &r,
 	return combineReservoirs(r, spatialReservoir, seed);
 }
 
-typedef struct {
-	float contribution;
-	float3 color;
-} SpecularSample;
-
-float getSpecularContribution(float3 direction, float3 normal, Material material) {
-	float f0 = material.f0;
-	float LdotH = clamp(dot(direction, -normal), 0.0, 1.0);
-	float schlick = f0 + (1.0 - f0) * pow(1.0 - LdotH, 5.0);
-	return schlick * (1.0 - material.roughness);
-}
-
-SpecularSample collectSpecularSample(float3 xV, float3 nV,
-									 float3 incomingDirection,
-									 RayTracingData hitData,
-									 thread RayTracer &rayTracer,
-									 thread ReSTIRContext &context)
-{
-	float contribution = getSpecularContribution(incomingDirection, nV, hitData.surface.material);
-
-	if (contribution > 0.0) {
-		float3 outgoingDirection = reflect(incomingDirection, nV);
-		if (dot(outgoingDirection, hitData.surface.normal) > 0.0) {
-			RayTracingResult firstBounceResult = castRay(xV, outgoingDirection, rayTracer);
-			if (firstBounceResult.type != intersection_type::none) {
-				float3 color = getEmission(firstBounceResult, outgoingDirection, rayTracer, context);
-				return { .contribution = contribution, .color = color };
-			}
-		}
-	}
-
-	return { .contribution = 0.0, .color = float3(0.0) };
-}
-
 // For transparent materials, perform a naïve 3-ray Monte Carlo path trace.
 // First ray continues into the medium, second ray hopefully bounces back up, third ray escapes and hopefully hits a light.
 float3 collectRefractedSample(float3 xV, float3 nV,
@@ -415,11 +381,8 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 	float3 xV = origin + (direction * initialRayResult.distance);
 	float3 nV = context.normalBuffer->read(context.tid).xyz * 2.0 - 1.0;
 
-	SpecularSample specular = collectSpecularSample(xV, nV, direction, initialHitData, rayTracer, context);
-
 	if (initialHitData.surface.material.isTransparent) {
-		float3 refractedComponent = collectRefractedSample(xV, nV, direction, initialRayResult, initialHitData, rayTracer, context, seed);
-		return mix(refractedComponent, specular.color, specular.contribution);
+		return collectRefractedSample(xV, nV, direction, initialRayResult, initialHitData, rayTracer, context, seed);
 	}
 	
 	float3 playerLightEmission = samplePlayerLightEmission(xV, nV, rayTracer, context);
@@ -427,7 +390,7 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 	float3 albedo = context.uniforms->fullPathTracing ? context.albedoBuffer->read(context.tid).rgb : 1.0;
 	float3 diffuseComponent = diffuseReSTIR(xV, nV, albedo, rayTracer, context, seed);
 
-	float3 result = directEmission + (playerLightEmission * albedo) + mix(diffuseComponent, specular.color, specular.contribution);
+	float3 result = directEmission + (playerLightEmission * albedo) + diffuseComponent;
 
 	// Apply absorption to the final result if we're underwater.
 	// This is inaccurate - it doesn't count for absorption in bounced light - but it's close enough.
@@ -438,19 +401,19 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 	return result;
 }
 
-kernel void reSTIR(texture2d<float, access::write>                        outImage                  [[ texture(RayTracingKernelOutImageIndex)                 ]],
-				   texture2d<float>                                       albedoBuffer              [[ texture(RayTracingKernelAlbedoTextureIndex)            ]],
-				   texture2d<float>                                       normalBuffer              [[ texture(RayTracingKernelNormalTextureIndex)            ]],
-				   texture2d<float>                                       depthData                 [[ texture(RayTracingKernelDepthTextureIndex)             ]],
-				   texture2d<float>                                       motionData                [[ texture(RayTracingKernelMotionTextureIndex)            ]],
-				   instance_acceleration_structure                        accelerationStructure     [[ buffer(RayTracingKernelAccelerationStructureIndex)     ]],
-				   intersection_function_table<triangle_data, instancing> intersectionFunctionTable [[ buffer(RayTracingKernelIntersectionFunctionTableIndex) ]],
-				   constant Uniforms                                     &uniforms                  [[ buffer(RayTracingKernelUniformsIndex)                  ]],
-				   constant RayTracingData                               *perInstanceData           [[ buffer(RayTracingKernelPerInstanceDataIndex)           ]],
-				   constant TextureArgs                                  &emissionMaps              [[ buffer(RayTracingKernelEmissionMapsIndex)              ]],
-				   constant LightSource                                  &lightSources              [[ buffer(RayTracingKernelLightSourcesIndex)              ]],
-				   constant Reservoir                                    *previousReservoirs        [[ buffer(RayTracingKernelPreviousReservoirIndex)         ]],
-				   device   Reservoir                                    *currentReservoirs         [[ buffer(RayTracingKernelCurrentReservoirIndex)          ]],
+kernel void reSTIR(texture2d<float, access::write>                        outImage                  [[ texture(DiffuseKernelOutImageIndex)                 ]],
+				   texture2d<float>                                       albedoBuffer              [[ texture(DiffuseKernelAlbedoTextureIndex)            ]],
+				   texture2d<float>                                       normalBuffer              [[ texture(DiffuseKernelNormalTextureIndex)            ]],
+				   texture2d<float>                                       depthData                 [[ texture(DiffuseKernelDepthTextureIndex)             ]],
+				   texture2d<float>                                       motionData                [[ texture(DiffuseKernelMotionTextureIndex)            ]],
+				   instance_acceleration_structure                        accelerationStructure     [[ buffer(DiffuseKernelAccelerationStructureIndex)     ]],
+				   intersection_function_table<triangle_data, instancing> intersectionFunctionTable [[ buffer(DiffuseKernelIntersectionFunctionTableIndex) ]],
+				   constant Uniforms                                     &uniforms                  [[ buffer(DiffuseKernelUniformsIndex)                  ]],
+				   constant RayTracingData                               *perInstanceData           [[ buffer(DiffuseKernelPerInstanceDataIndex)           ]],
+				   constant TextureArgs                                  &emissionMaps              [[ buffer(DiffuseKernelEmissionMapsIndex)              ]],
+				   constant LightSource                                  &lightSources              [[ buffer(DiffuseKernelLightSourcesIndex)              ]],
+				   constant Reservoir                                    *previousReservoirs        [[ buffer(DiffuseKernelPreviousReservoirIndex)         ]],
+				   device   Reservoir                                    *currentReservoirs         [[ buffer(DiffuseKernelCurrentReservoirIndex)          ]],
 				            uint2                                         tid                       [[ thread_position_in_grid                                ]])
 {
 	float2 screenPosition = getScreenPosition(tid, uniforms);

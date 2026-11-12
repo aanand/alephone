@@ -26,6 +26,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic) id<MTLTexture> diffuseAlbedoTexture;
 @property (nonatomic) id<MTLTexture> rayTracingOutputTexture;
+@property (nonatomic) id<MTLTexture> specularPassOutputTexture;
 @property (nonatomic) id<MTLTexture> postProcessingScratchTexture;
 @property (nonatomic) id<MTLTexture> postProcessingOutputTexture;
 @property (nonatomic) id<MTLBuffer> uniformsBuffer;

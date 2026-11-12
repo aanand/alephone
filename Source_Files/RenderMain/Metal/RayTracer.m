@@ -36,7 +36,7 @@
 	NSError *error;
 	
 	MTLResidencySetDescriptor *rsDesc = [MTLResidencySetDescriptor new];
-	rsDesc.label = @"[RayTracer] residencySet";
+	rsDesc.label = @"[DiffusePass] residencySet";
 	_residencySet = [_pipeline.device newResidencySetWithDescriptor:rsDesc error:&error];
 	if (error) {
 		NSLog(@"%@", error);
@@ -67,9 +67,9 @@
 
 	NSUInteger numPixels = _view.viewportSize.x * _view.viewportSize.y;
 	reservoirBufferA = [_pipeline.device newBufferWithLength:sizeof(Reservoir) * numPixels options:MTLResourceStorageModeShared];
-	reservoirBufferA.label = @"Reservoir buffer A";
+	reservoirBufferA.label = @"[DiffusePass] Reservoir buffer A";
 	reservoirBufferB = [_pipeline.device newBufferWithLength:sizeof(Reservoir) * numPixels options:MTLResourceStorageModeShared];
-	reservoirBufferB.label = @"Reservoir buffer B";
+	reservoirBufferB.label = @"[DiffusePass] Reservoir buffer B";
 	[_residencySet addAllocation:reservoirBufferA];
 	[_residencySet addAllocation:reservoirBufferB];
 	Reservoir *aContents = (Reservoir*)reservoirBufferA.contents;
@@ -86,7 +86,7 @@
 	tDesc.storageMode = MTLStorageModePrivate;
 	tDesc.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
 	_outputTexture = [_pipeline.device newTextureWithDescriptor:tDesc];
-	_outputTexture.label = @"Ray-tracing output";
+	_outputTexture.label = @"[DiffusePass] Output";
 	[_residencySet addAllocation:_outputTexture];
 
 	[_residencySet commit];
@@ -98,11 +98,11 @@
 	NSError *error;
 	id<MTLFunction> function = [_pipeline.defaultLibrary newFunctionWithName:@"reSTIR"];
 	
-	emissionMapArgumentEncoder = [function newArgumentEncoderWithBufferIndex:RayTracingKernelEmissionMapsIndex];
-	emissionMapArgumentEncoder.label = @"[RayTracer] emissionMapArgumentEncoder";
+	emissionMapArgumentEncoder = [function newArgumentEncoderWithBufferIndex:DiffuseKernelEmissionMapsIndex];
+	emissionMapArgumentEncoder.label = @"[DiffusePass] emissionMapArgumentEncoder";
 	emissionMapArgumentBuffer = [_pipeline.device newBufferWithLength:emissionMapArgumentEncoder.encodedLength
 														   options:MTLResourceStorageModeShared];
-	emissionMapArgumentBuffer.label = @"[RayTracer] emissionMapArgumentBuffer";
+	emissionMapArgumentBuffer.label = @"[DiffusePass] emissionMapArgumentBuffer";
 	[emissionMapArgumentEncoder setArgumentBuffer:emissionMapArgumentBuffer offset:0];
 	[_residencySet addAllocation:emissionMapArgumentBuffer];
 
@@ -118,10 +118,10 @@
 	}
 	
 	albedoTextureArgumentEncoder = [intersectionFunction newArgumentEncoderWithBufferIndex:AlphaTestAlbedoTexturesIndex];
-	albedoTextureArgumentEncoder.label = @"[RayTracer] albedoTextureArgumentEncoder";
+	albedoTextureArgumentEncoder.label = @"[DiffusePass] albedoTextureArgumentEncoder";
 	albedoTextureArgumentBuffer = [_pipeline.device newBufferWithLength:albedoTextureArgumentEncoder.encodedLength
 															   options:MTLResourceStorageModeShared];
-	albedoTextureArgumentBuffer.label = @"[RayTracer] albedoTextureArgumentBuffer";
+	albedoTextureArgumentBuffer.label = @"[DiffusePass] albedoTextureArgumentBuffer";
 	[albedoTextureArgumentEncoder setArgumentBuffer:albedoTextureArgumentBuffer offset:0];
 	[_residencySet addAllocation:albedoTextureArgumentBuffer];
 
@@ -144,9 +144,9 @@
 	}
 
 	MTL4ArgumentTableDescriptor *atDesc = [MTL4ArgumentTableDescriptor new];
-	atDesc.maxBufferBindCount = RayTracingKernel_NumBuffers;
-	atDesc.maxTextureBindCount = RayTracingKernel_NumTextures;
-	atDesc.label = @"[RayTracer] argumentTable";
+	atDesc.maxBufferBindCount = DiffuseKernel_NumBuffers;
+	atDesc.maxTextureBindCount = DiffuseKernel_NumTextures;
+	atDesc.label = @"[DiffusePass] argumentTable";
 	argumentTable = [_pipeline.device newArgumentTableWithDescriptor:atDesc error:&error];
 	
 	if (error) {
@@ -210,35 +210,35 @@
 		NSLog(@"Failed to create compute command encoder");
 		return;
 	}
-	encoder.label = @"Ray tracing";
+	encoder.label = @"DiffusePass";
 	
 	[encoder setComputePipelineState:pipelineState];
 	[encoder waitForFence:_fenceToAwait beforeEncoderStages:MTLStageDispatch];
 
-	[argumentTable setResource:_geometryManager.topLevelIAS.gpuResourceID atBufferIndex:RayTracingKernelAccelerationStructureIndex];
+	[argumentTable setResource:_geometryManager.topLevelIAS.gpuResourceID atBufferIndex:DiffuseKernelAccelerationStructureIndex];
 	
 	[intersectionFunctionTable setBuffer:_geometryManager.perInstanceDataBuffer offset:0 atIndex:AlphaTestPerInstanceDataIndex];
 	[intersectionFunctionTable setBuffer:albedoTextureArgumentBuffer offset:0 atIndex:AlphaTestAlbedoTexturesIndex];
-	[argumentTable setResource:intersectionFunctionTable.gpuResourceID atBufferIndex:RayTracingKernelIntersectionFunctionTableIndex];
+	[argumentTable setResource:intersectionFunctionTable.gpuResourceID atBufferIndex:DiffuseKernelIntersectionFunctionTableIndex];
 
-	[argumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:RayTracingKernelUniformsIndex];
-	[argumentTable setAddress:_geometryManager.perInstanceDataBuffer.gpuAddress atIndex:RayTracingKernelPerInstanceDataIndex];
-	[argumentTable setAddress:emissionMapArgumentBuffer.gpuAddress atIndex:RayTracingKernelEmissionMapsIndex];
-	[argumentTable setAddress:lightSourcesBuffer.gpuAddress atIndex:RayTracingKernelLightSourcesIndex];
+	[argumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:DiffuseKernelUniformsIndex];
+	[argumentTable setAddress:_geometryManager.perInstanceDataBuffer.gpuAddress atIndex:DiffuseKernelPerInstanceDataIndex];
+	[argumentTable setAddress:emissionMapArgumentBuffer.gpuAddress atIndex:DiffuseKernelEmissionMapsIndex];
+	[argumentTable setAddress:lightSourcesBuffer.gpuAddress atIndex:DiffuseKernelLightSourcesIndex];
 
 	if (_view.frameNumber % 2 == 0) {
-		[argumentTable setAddress:reservoirBufferA.gpuAddress atIndex:RayTracingKernelPreviousReservoirIndex];
-		[argumentTable setAddress:reservoirBufferB.gpuAddress atIndex:RayTracingKernelCurrentReservoirIndex];
+		[argumentTable setAddress:reservoirBufferA.gpuAddress atIndex:DiffuseKernelPreviousReservoirIndex];
+		[argumentTable setAddress:reservoirBufferB.gpuAddress atIndex:DiffuseKernelCurrentReservoirIndex];
 	} else {
-		[argumentTable setAddress:reservoirBufferB.gpuAddress atIndex:RayTracingKernelPreviousReservoirIndex];
-		[argumentTable setAddress:reservoirBufferA.gpuAddress atIndex:RayTracingKernelCurrentReservoirIndex];
+		[argumentTable setAddress:reservoirBufferB.gpuAddress atIndex:DiffuseKernelPreviousReservoirIndex];
+		[argumentTable setAddress:reservoirBufferA.gpuAddress atIndex:DiffuseKernelCurrentReservoirIndex];
 	}
 
-	[argumentTable setTexture:_initialRender.diffuseAlbedoTexture.gpuResourceID atIndex:RayTracingKernelAlbedoTextureIndex];
-	[argumentTable setTexture:_initialRender.normalTexture.gpuResourceID atIndex:RayTracingKernelNormalTextureIndex];
-	[argumentTable setTexture:_initialRender.depthTexture.gpuResourceID atIndex:RayTracingKernelDepthTextureIndex];
-	[argumentTable setTexture:_initialRender.motionTexture.gpuResourceID atIndex:RayTracingKernelMotionTextureIndex];
-	[argumentTable setTexture:_outputTexture.gpuResourceID atIndex:RayTracingKernelOutImageIndex];
+	[argumentTable setTexture:_initialRender.diffuseAlbedoTexture.gpuResourceID atIndex:DiffuseKernelAlbedoTextureIndex];
+	[argumentTable setTexture:_initialRender.normalTexture.gpuResourceID atIndex:DiffuseKernelNormalTextureIndex];
+	[argumentTable setTexture:_initialRender.depthTexture.gpuResourceID atIndex:DiffuseKernelDepthTextureIndex];
+	[argumentTable setTexture:_initialRender.motionTexture.gpuResourceID atIndex:DiffuseKernelMotionTextureIndex];
+	[argumentTable setTexture:_outputTexture.gpuResourceID atIndex:DiffuseKernelOutImageIndex];
 	[encoder setArgumentTable:argumentTable];
 	
 	NSUInteger w = pipelineState.threadExecutionWidth;

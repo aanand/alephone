@@ -58,6 +58,7 @@ finalRenderFragmentShader(CopyVertexOut in [[stage_in]],
 						  constant Uniforms &uniforms [[ buffer(FinalRenderFragmentShaderUniformsIndex) ]],
 						  texture2d<float> albedoTex [[ texture(FinalRenderFragmentShaderAlbedoTextureIndex) ]],
 						  texture2d<float> rayTracingTex [[ texture(FinalRenderFragmentShaderRayTracingTextureIndex) ]],
+						  texture2d<float> specularTex [[ texture(FinalRenderFragmentShaderSpecularPassTextureIndex) ]],
 						  texture2d<float> hudTex [[ texture(FinalRenderFragmentShaderHUDTextureIndex) ]])
 {
 	constexpr sampler sam(min_filter::nearest, mag_filter::nearest, mip_filter::none);
@@ -69,6 +70,9 @@ finalRenderFragmentShader(CopyVertexOut in [[stage_in]],
 	} else {
 		color = albedoTex.sample(sam, in.uv) * rayTracingTex.sample(sam, in.uv);
 	}
+	
+	float4 specular = specularTex.sample(sam, in.uv);
+	color.rgb += specular.rgb * specular.a;
 	
 	if (toneMap) {
 		color = float4(ToneMapACES(color.rgb), 1.0);
