@@ -228,7 +228,6 @@ typedef struct {
 typedef struct {
 	// Per-primitive data only uses 3 of the floats in this array, because it's always a triangle.
 	// Per-instance data can use more (up to MAXIMUM_VERTICES_PER_POLYGON).
-	uint8_t numVertices;
 	simd_float2 uv[MAXIMUM_VERTICES_PER_POLYGON];
 	Surface surface;
 } RayTracingData;

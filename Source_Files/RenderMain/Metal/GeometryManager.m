@@ -214,7 +214,6 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	}
 	
 	RayTracingData instanceData = {
-		.numVertices = polygon.vertexCount,
 		.surface = polygon.surface,
 	};
 	for (int i = 0; i < polygon.vertexCount; i++) {
@@ -235,7 +234,6 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	}];
 
 	RayTracingData instanceData = {
-		.numVertices = 4,
 		.surface = wall.surface,
 	};
 	instanceData.uv[0] = wall.uv.columns[0];
@@ -257,7 +255,6 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	}];
 
 	RayTracingData instanceData = {
-		.numVertices = 4,
 		.surface = sprite.surface,
 	};
 	instanceData.uv[0] = sprite.uv.columns[0];

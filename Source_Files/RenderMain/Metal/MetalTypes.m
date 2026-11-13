@@ -80,7 +80,6 @@ bool isValidTangent(simd_float4 t) {
 			vertices[i*3+2] = (simd_float3){ vs[i+2].x, vs[i+2].y, 0.0 };
 
 			primitiveData[i] = (RayTracingData){
-				.numVertices = vertexCount,
 				.surface = surface,
 			};
 			primitiveData[i].uv[0] = uv[0];
