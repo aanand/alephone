@@ -49,7 +49,7 @@ std::unordered_map<short, std::unordered_set<short>> overlaps;
 
 @interface PolygonTexture : NSObject
 @property (nonatomic) NSString *textureID;
-@property (nonatomic) uint32_t index;
+@property (nonatomic) uint16_t index;
 @property (nonatomic) int scale;
 @property (nonatomic) simd_float2x2 transform;
 @property (nonatomic) bool hasNormalMap;
@@ -60,7 +60,7 @@ std::unordered_map<short, std::unordered_set<short>> overlaps;
 
 @interface SpriteTexture : NSObject
 @property (nonatomic) NSString *textureID;
-@property (nonatomic) uint32_t index;
+@property (nonatomic) uint16_t index;
 @property (nonatomic) simd_float4x2 uv;
 @property (nonatomic) bool hasSubstitution;
 @end
@@ -349,15 +349,15 @@ NSString* getTextureID(TextureManager *TMgr) {
 	return [NSString stringWithFormat:@"[ShapeDesc=%u/Collection=%d/CTable=%d/Frame=%d/Bitmap=%d]", TMgr->ShapeDesc, TMgr->GetCollection(), TMgr->GetCTable(), TMgr->GetFrame(), TMgr->GetBitmap()];
 }
 
-uint32_t LoadTextureIntoRenderer(TextureManager *TMgr, NSString *textureID, bool didSetupSucceed) {
+uint16_t LoadTextureIntoRenderer(TextureManager *TMgr, NSString *textureID, bool didSetupSucceed) {
 	NSUInteger textureIndex = [renderer indexOfTextureWithID:textureID];
 	if (textureIndex != NSNotFound) {
-		return (uint32_t)textureIndex;
+		return (uint16_t)textureIndex;
 	}
 	
 	if (!didSetupSucceed) {
 		logWarning("Failed to set up texture %d - substituting placeholder", textureID.intValue);
-		return (uint32_t)[renderer addPlaceholderTextureWithID:textureID];
+		return (uint16_t)[renderer addPlaceholderTextureWithID:textureID];
 	}
 	
 	// In Aleph One, the colour texture is referred to as the "normal" texture,
@@ -366,7 +366,7 @@ uint32_t LoadTextureIntoRenderer(TextureManager *TMgr, NSString *textureID, bool
 	MetalImage *normal = LoadTextureImage(TMgr->GetBump());
 	MetalImage *emission = LoadTextureImage(TMgr->GetGlowing());
 
-	return (uint32_t)[renderer addTextureWithID:textureID albedo:albedo normal:normal emission:emission];
+	return (uint16_t)[renderer addTextureWithID:textureID albedo:albedo normal:normal emission:emission];
 }
 
 PolygonTexture *LoadPolygonTexture(shape_descriptor ShapeDesc, short TransferMode) {
@@ -380,7 +380,7 @@ PolygonTexture *LoadPolygonTexture(shape_descriptor ShapeDesc, short TransferMod
 	auto TMgr = std::make_unique<TextureManager>();
 	bool didSetup = SetupPolygonTexture(TMgr.get(), ShapeDesc);
 	NSString *textureID = getTextureID(TMgr.get());
-	uint32_t textureIndex = LoadTextureIntoRenderer(TMgr.get(), textureID, didSetup);
+	uint16_t textureIndex = LoadTextureIntoRenderer(TMgr.get(), textureID, didSetup);
 	int scale = GetTextureScale(TMgr.get(), TransferMode, didSetup);
 
 	PolygonTexture *result = [[PolygonTexture alloc] init];
@@ -423,7 +423,7 @@ SpriteTexture *LoadSpriteTexture(short collection_code, short low_level_shape_in
 	auto TMgr = std::make_unique<TextureManager>();
 	bool didSetup = SetupSpriteTexture(TMgr.get(), collection_code, low_level_shape_index);
 	NSString *textureID = getTextureID(TMgr.get());
-	uint32_t textureIndex = LoadTextureIntoRenderer(TMgr.get(), textureID, didSetup);
+	uint16_t textureIndex = LoadTextureIntoRenderer(TMgr.get(), textureID, didSetup);
 
 	SpriteTexture *result = [[SpriteTexture alloc] init];
 	result.textureID = textureID;
@@ -864,7 +864,7 @@ void LoadObjects() {
 }
 
 void LoadLightSources() {
-	for (int32_t lightSourceIndex = 0; lightSourceIndex < MAXIMUM_LIGHTS_PER_MAP; lightSourceIndex++) {
+	for (int16_t lightSourceIndex = 0; lightSourceIndex < MAXIMUM_LIGHTS_PER_MAP; lightSourceIndex++) {
 		lightSourceIntensities[lightSourceIndex] = get_light_intensity(lightSourceIndex) / float(FIXED_ONE - 1);
 	}
 	[renderer updateLightSourceIntensities:lightSourceIntensities];

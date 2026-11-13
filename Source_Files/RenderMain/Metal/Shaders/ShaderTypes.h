@@ -203,8 +203,8 @@ typedef struct {
 } Material;
 
 typedef struct {
-	uint32_t textureIndex;
-	int32_t lightSourceIndex;
+	uint16_t textureIndex;
+	int16_t lightSourceIndex;
 
 	// The fourth component of a tangent vector is the handedness (+1 or -1),
 	// which lets us calculate the bitangent from the normal and tangent.

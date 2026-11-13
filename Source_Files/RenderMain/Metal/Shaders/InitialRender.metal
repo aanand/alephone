@@ -17,7 +17,7 @@ struct RasterizerData {
 	float4 previousPosition;
 	float3 surfaceNormal;
 	float4 surfaceTangent;
-	uint32_t textureIndex;
+	uint16_t textureIndex;
 	float2 textureCoordinate;
 	bool isLandscape [[flat]];
 	bool isSubstituteTexture [[flat]];
