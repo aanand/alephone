@@ -68,32 +68,19 @@ inline float2 getTriangleUV(float2 coordinates,
 	return uv0 * bary.x + uv1 * bary.y + uv2 * bary.z;
 }
 
-inline float2 getPolygonUV(float2 coordinates,
-						   unsigned int primitiveIndex,
-						   simd_float2 uv[MAXIMUM_VERTICES_PER_POLYGON])
-{
-	float2 uv0, uv1, uv2;
-	
-	uv0 = uv[0];
-	uv1 = uv[primitiveIndex+1];
-	uv2 = uv[primitiveIndex+2];
-	
-	return getTriangleUV(coordinates, uv0, uv1, uv2);
-}
-
 inline float2 getUV(float2 coordinates,
 					unsigned int primitiveIndex,
 					unsigned int instanceIndex,
-					thread RayTracingData &data)
+					const device RayTracingData *data)
 {
 	if (instanceIndex > 0) {
-		return getPolygonUV(coordinates, primitiveIndex, data.uv);
+		return getTriangleUV(coordinates, data->uv[0], data->uv[primitiveIndex+1], data->uv[primitiveIndex+2]);
 	}
-	return getTriangleUV(coordinates, data.uv[0], data.uv[1], data.uv[2]);
+	return getTriangleUV(coordinates, data->uv[0], data->uv[1], data->uv[2]);
 }
 
 inline float2 getUV(thread intersector<triangle_data, instancing>::result_type &intersection,
-					thread RayTracingData &data)
+					const device RayTracingData *data)
 {
 	return getUV(intersection.triangle_barycentric_coord,
 				 intersection.primitive_id,

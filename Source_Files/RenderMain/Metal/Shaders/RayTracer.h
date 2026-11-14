@@ -18,12 +18,14 @@ struct RayTracer {
 	intersector<triangle_data, instancing> intersector;
 	instance_acceleration_structure accelerationStructure;
 	intersection_function_table<triangle_data, instancing> intersectionFunctionTable;
-	constant RayTracingData *perInstanceData;
+	const device RayTracingData *perInstanceData;
 };
 
-inline RayTracingData getData(thread RayTracingResult &intersection, thread RayTracer &rayTracer) {
-	if (intersection.user_instance_id > 0) return rayTracer.perInstanceData[intersection.user_instance_id];
-	return *((const device RayTracingData*) intersection.primitive_data);
+inline const device RayTracingData* getData(thread RayTracingResult &intersection, thread RayTracer &rayTracer) {
+	if (intersection.user_instance_id > 0) {
+		return rayTracer.perInstanceData + intersection.user_instance_id;
+	}
+	return (const device RayTracingData*) intersection.primitive_data;
 }
 
 inline RayTracingResult castRay(ray ray, uint mask, thread RayTracer &rayTracer) {
@@ -71,20 +73,20 @@ inline float3 getEmission(RayTracingResult intersection,
 		return float3(0.0);
 	}
 	
-	RayTracingData data = getData(intersection, rayTracer);
+	const device RayTracingData *data = getData(intersection, rayTracer);
 	
-	if (data.surface.material.isLandscape) {
+	if (data->surface.material.isLandscape) {
 		return sampleSky(uniforms->sky, direction);
 	}
 
-	if (data.surface.textureIndex > 0) {
+	if (data->surface.textureIndex > 0) {
 		float2 uv = getUV(intersection, data);
-		texture2d<float> emissionMap = emissionMaps->textures[data.surface.textureIndex];
+		texture2d<float> emissionMap = emissionMaps->textures[data->surface.textureIndex];
 		float4 emission = emissionMap.sample(getSampler(data), uv);
 
 		float lightSourceMultiplier = 1.0;
-		if (data.surface.lightSourceIndex >= 0) {
-			lightSourceMultiplier = lightSources[data.surface.lightSourceIndex].intensity;
+		if (data->surface.lightSourceIndex >= 0) {
+			lightSourceMultiplier = lightSources[data->surface.lightSourceIndex].intensity;
 		}
 
 		return emission.rgb * emission.a * lightSourceMultiplier * EMISSION_MULTIPLIER;

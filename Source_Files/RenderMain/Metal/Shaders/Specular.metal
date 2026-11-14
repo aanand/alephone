@@ -40,15 +40,15 @@ float getSpecularContribution(float3 direction, float3 normal, Material material
 
 float4 collectSpecularSample(float3 xV, float3 nV,
 							 float3 incomingDirection,
-							 RayTracingData hitData,
+							 const device RayTracingData *hitData,
 							 thread RayTracer &rayTracer,
 							 thread SpecularContext &context)
 {
-	float contribution = getSpecularContribution(incomingDirection, nV, hitData.surface.material);
+	float contribution = getSpecularContribution(incomingDirection, nV, hitData->surface.material);
 
 	if (contribution > 0.0) {
 		float3 outgoingDirection = reflect(incomingDirection, nV);
-		if (dot(outgoingDirection, hitData.surface.normal) > 0.0) {
+		if (dot(outgoingDirection, hitData->surface.normal) > 0.0) {
 			RayTracingResult firstBounceResult = castRay(xV, outgoingDirection, rayTracer);
 			if (firstBounceResult.type != intersection_type::none) {
 				float3 color = getEmission(firstBounceResult, outgoingDirection, rayTracer, context);
@@ -67,9 +67,9 @@ float4 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 		return float4(0.0);
 	}
 
-	RayTracingData initialHitData = getData(initialRayResult, rayTracer);
+	const device RayTracingData *initialHitData = getData(initialRayResult, rayTracer);
 
-	if (initialHitData.surface.material.isLandscape) {
+	if (initialHitData->surface.material.isLandscape) {
 		return float4(0.0);
 	}
 	
@@ -84,7 +84,7 @@ kernel void Specular(texture2d<float, access::write>                        outI
 					 instance_acceleration_structure                        accelerationStructure     [[ buffer(SpecularKernelAccelerationStructureIndex)     ]],
 					 intersection_function_table<triangle_data, instancing> intersectionFunctionTable [[ buffer(SpecularKernelIntersectionFunctionTableIndex) ]],
 					 constant Uniforms                                     &uniforms                  [[ buffer(SpecularKernelUniformsIndex)                  ]],
-					 constant RayTracingData                               *perInstanceData           [[ buffer(SpecularKernelPerInstanceDataIndex)           ]],
+					 const device RayTracingData                           *perInstanceData           [[ buffer(SpecularKernelPerInstanceDataIndex)           ]],
 					 constant TextureArgs                                  &emissionMaps              [[ buffer(SpecularKernelEmissionMapsIndex)              ]],
 					 constant LightSource                                  &lightSources              [[ buffer(SpecularKernelLightSourcesIndex)              ]],
 					          uint2                                         tid                       [[ thread_position_in_grid                              ]])

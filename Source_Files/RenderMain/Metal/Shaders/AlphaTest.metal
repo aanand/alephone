@@ -17,18 +17,18 @@ bool alphaTestIntersection(             float2          coordinates     [[ baryc
 						                unsigned int    instanceIndex   [[ user_instance_id ]],
 						                unsigned int    primitiveIndex  [[ primitive_id ]],
 						   const device RayTracingData *primitiveData   [[ primitive_data ]],
-						   device       RayTracingData *perInstanceData [[ buffer(AlphaTestPerInstanceDataIndex) ]],
+						   const device RayTracingData *perInstanceData [[ buffer(AlphaTestPerInstanceDataIndex) ]],
 						   device       TextureArgs    *albedoTextures  [[ buffer(AlphaTestAlbedoTexturesIndex) ]])
 {
-	RayTracingData data = (instanceIndex > 0) ? perInstanceData[instanceIndex] : *primitiveData;
-	if (data.surface.textureIndex == 0) return true;
+	const device RayTracingData *data = (instanceIndex > 0) ? (perInstanceData + instanceIndex) : primitiveData;
+	if (data->surface.textureIndex == 0) return true;
 	
 	// Some landscape textures in M2 seem to have alpha=0 pixels,
 	// which causes a zebra stripe effect when the ray escapes into the void
-	if (data.surface.material.isLandscape) return true;
+	if (data->surface.material.isLandscape) return true;
 
 	float2 uv = getUV(coordinates, primitiveIndex, instanceIndex, data);
-	texture2d<float> texture = albedoTextures->textures[data.surface.textureIndex];
+	texture2d<float> texture = albedoTextures->textures[data->surface.textureIndex];
 	float4 albedo = texture.sample(getSampler(data), uv);
 
 	return albedo.a >= 0.5;

@@ -141,7 +141,7 @@ bool collectDiffuseSample(thread Sample &sample, thread RayTracer &rayTracer, th
 	}
 
 	sample.xS = sample.xV + newDirection * firstBounceResult.distance;
-	sample.nS = getData(firstBounceResult, rayTracer).surface.normal;
+	sample.nS = getData(firstBounceResult, rayTracer)->surface.normal;
 
 	float3 Lo = getEmission(firstBounceResult, newDirection, rayTracer, context);
 	
@@ -245,7 +245,7 @@ Reservoir reuseSpatialSamples(thread Reservoir &r,
 float3 collectRefractedSample(float3 xV, float3 nV,
 							  float3 incomingDirection,
 							  thread RayTracingResult &initialHitResult,
-							  thread RayTracingData &initialHitData,
+							  const device RayTracingData *initialHitData,
 							  thread RayTracer &rayTracer,
 							  thread ReSTIRContext &context,
 							  thread float &seed)
@@ -254,7 +254,7 @@ float3 collectRefractedSample(float3 xV, float3 nV,
 	float3 currentNormal = nV;
 	float3 currentDirection = incomingDirection;
 	RayTracingResult currentResult = initialHitResult;
-	RayTracingData currentData = initialHitData;
+	const device RayTracingData *currentData = initialHitData;
 	
 	float3 tcol = float3(0.0);
 	float3 fcol = float3(1.0);
@@ -269,11 +269,11 @@ float3 collectRefractedSample(float3 xV, float3 nV,
 			fcol *= absorb(defaultAbsorption, currentResult.distance);
 		}
 
-		if (currentData.surface.material.isTransparent) {
+		if (currentData->surface.material.isTransparent) {
 			isInMedium = !isInMedium;
 
-			bool isEntering = dot(currentDirection, currentData.surface.normal) < 0.0;
-			float refractiveIndex = currentData.surface.material.refractiveIndex;
+			bool isEntering = dot(currentDirection, currentData->surface.normal) < 0.0;
+			float refractiveIndex = currentData->surface.material.refractiveIndex;
 			
 			float3 refractedDirection = refract(currentDirection,
 												isEntering ? currentNormal : -currentNormal,
@@ -284,7 +284,7 @@ float3 collectRefractedSample(float3 xV, float3 nV,
 			float3 emission = getEmission(currentResult, currentDirection, rayTracer, context);
 			tcol += fcol * emission;
 
-			if (currentData.surface.material.isLandscape) break;
+			if (currentData->surface.material.isLandscape) break;
 
 //			float3 albedo = getAlbedo(currentResult, rayTracer);
 //			fcol *= albedo;
@@ -297,8 +297,8 @@ float3 collectRefractedSample(float3 xV, float3 nV,
 		RayTracingResult result = castRay(currentPosition, outgoingDirection, rayTracer);
 		if (result.type == intersection_type::none) break;
 
-		RayTracingData data = getData(result, rayTracer);
-		float3 normal = data.surface.normal;
+		const device RayTracingData *data = getData(result, rayTracer);
+		float3 normal = data->surface.normal;
 		
 		currentPosition = currentPosition + outgoingDirection * result.distance;
 		currentNormal = normal;
@@ -371,17 +371,17 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 		return float3(0.0);
 	}
 
-	RayTracingData initialHitData = getData(initialRayResult, rayTracer);
+	const device RayTracingData *initialHitData = getData(initialRayResult, rayTracer);
 	float3 directEmission = getEmission(initialRayResult, direction, rayTracer, context);
 
-	if (initialHitData.surface.material.isLandscape) {
+	if (initialHitData->surface.material.isLandscape) {
 		return directEmission;
 	}
 	
 	float3 xV = origin + (direction * initialRayResult.distance);
 	float3 nV = context.normalBuffer->read(context.tid).xyz * 2.0 - 1.0;
 
-	if (initialHitData.surface.material.isTransparent) {
+	if (initialHitData->surface.material.isTransparent) {
 		return collectRefractedSample(xV, nV, direction, initialRayResult, initialHitData, rayTracer, context, seed);
 	}
 	
@@ -409,7 +409,7 @@ kernel void reSTIR(texture2d<float, access::write>                        outIma
 				   instance_acceleration_structure                        accelerationStructure     [[ buffer(DiffuseKernelAccelerationStructureIndex)     ]],
 				   intersection_function_table<triangle_data, instancing> intersectionFunctionTable [[ buffer(DiffuseKernelIntersectionFunctionTableIndex) ]],
 				   constant Uniforms                                     &uniforms                  [[ buffer(DiffuseKernelUniformsIndex)                  ]],
-				   constant RayTracingData                               *perInstanceData           [[ buffer(DiffuseKernelPerInstanceDataIndex)           ]],
+				   const device RayTracingData                           *perInstanceData           [[ buffer(DiffuseKernelPerInstanceDataIndex)           ]],
 				   constant TextureArgs                                  &emissionMaps              [[ buffer(DiffuseKernelEmissionMapsIndex)              ]],
 				   constant LightSource                                  &lightSources              [[ buffer(DiffuseKernelLightSourcesIndex)              ]],
 				   constant Reservoir                                    *previousReservoirs        [[ buffer(DiffuseKernelPreviousReservoirIndex)         ]],
