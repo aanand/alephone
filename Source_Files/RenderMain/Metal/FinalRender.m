@@ -21,7 +21,7 @@
 }
 
 -(bool)compileForPixelFormat:(MTLPixelFormat)pixelFormat {
-	pipelineState = [_pipeline renderPipelineStateWithVertexFunction:@"finalRenderVertexShader"
+	pipelineState = [_pipeline renderPipelineStateWithVertexFunction:@"screenFillingQuadShader"
 													fragmentFunction:@"finalRenderFragmentShader"
 															   label:@"Final render"
 														 pixelFormat:pixelFormat];

@@ -10,37 +10,12 @@ using namespace metal;
 
 
 #include "ShaderTypes.h"
-
-constant float2 quadVertices[] = {
-	float2(-1, -1),
-	float2(-1,  1),
-	float2( 1,  1),
-	float2(-1, -1),
-	float2( 1,  1),
-	float2( 1, -1)
-};
+#include "Utils.h"
 
 constexpr sampler sam(mag_filter::nearest, min_filter::nearest, address::clamp_to_edge);
 
-struct VertexOut {
-	float4 position [[position]];
-	float2 uv;
-};
-
-vertex VertexOut
-terminalVertexShader(unsigned short vid [[vertex_id]])
-{
-	float2 position = quadVertices[vid];
-	float2 textureSpace = position * 0.5f + 0.5f;
-
-	return {
-		.position = float4(position, 0.0, 1.0),
-		.uv = float2(textureSpace.x, 1.0 - textureSpace.y),
-	};
-}
-
 fragment float4
-terminalFragmentShader(VertexOut in [[stage_in]],
+terminalFragmentShader(ScreenFillingQuadVertex in [[stage_in]],
 					   constant Uniforms &uniforms [[buffer(0)]],
 					   texture2d<float> texture [[texture(0)]])
 {

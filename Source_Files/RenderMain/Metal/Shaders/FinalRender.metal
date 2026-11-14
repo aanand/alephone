@@ -10,38 +10,7 @@ using namespace metal;
 
 #include "ShaderTypes.h"
 #include "Constants.h"
-
-
-// Screen filling quad in normalized device coordinates.
-constant float2 quadVertices[] = {
-	float2(-1, -1),
-	float2(-1,  1),
-	float2( 1,  1),
-	float2(-1, -1),
-	float2( 1,  1),
-	float2( 1, -1)
-};
-
-struct CopyVertexOut {
-	float4 position [[position]];
-	float2 uv;
-};
-
-// Adapted from https://developer.apple.com/documentation/metal/accelerating-ray-tracing-using-metal?language=objc
-vertex CopyVertexOut
-finalRenderVertexShader(unsigned short vid [[vertex_id]])
-{
-	float2 position = quadVertices[vid];
-
-	CopyVertexOut out;
-
-	out.position = float4(position, 0, 1);
-
-	float2 textureSpace = position * 0.5f + 0.5f;
-	out.uv = float2(textureSpace.x, 1.0 - textureSpace.y);
-
-	return out;
-}
+#include "Utils.h"
 
 static float3 ToneMapACES(float3 x)
 {
@@ -54,7 +23,7 @@ static float3 ToneMapACES(float3 x)
 }
 
 fragment float4
-finalRenderFragmentShader(CopyVertexOut in [[stage_in]],
+finalRenderFragmentShader(ScreenFillingQuadVertex in [[stage_in]],
 						  constant Uniforms &uniforms [[ buffer(FinalRenderFragmentShaderUniformsIndex) ]],
 						  texture2d<float> albedoTex [[ texture(FinalRenderFragmentShaderAlbedoTextureIndex) ]],
 						  texture2d<float> rayTracingTex [[ texture(FinalRenderFragmentShaderRayTracingTextureIndex) ]],

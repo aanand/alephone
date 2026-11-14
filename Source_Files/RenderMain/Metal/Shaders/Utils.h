@@ -19,6 +19,11 @@ struct TextureArgs {
 	array<texture2d<float>, MAX_TEXTURES> textures [[id(0)]];
 };
 
+struct ScreenFillingQuadVertex {
+	float4 position [[position]];
+	float2 uv;
+};
+
 inline float radians(float degrees) {
 	return degrees * 8.0 * atan(1.0) / 360.0;
 }
