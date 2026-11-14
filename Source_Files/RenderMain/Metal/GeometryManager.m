@@ -38,6 +38,8 @@ uint getMask(bool isEnabled, bool isTransparent) {
 		
 	id<MTLBuffer> topLevelIASInstanceBuffer;
 	MTL4InstanceAccelerationStructureDescriptor *topLevelIASDescriptor;
+	
+	id<MTLBuffer> scratchBuffer;
 }
 
 -(instancetype)initWithPipeline:(MetalPipeline *)pipeline {
@@ -95,6 +97,10 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	_perInstanceDataBuffer.label = @"Per-instance data";
 	
 	[self initializeTopLevelIAS];
+	
+	scratchBuffer = [_pipeline.device newBufferWithLength:(100*1024) options:MTLResourceStorageModePrivate];
+	scratchBuffer.label = @"[GeometryManager] scratchBuffer";
+	[_residencySet addAllocation:scratchBuffer];
 	
 	[_residencySet commit];
 
@@ -347,11 +353,9 @@ uint getMask(bool isEnabled, bool isTransparent) {
 		}
 	}
 	
-	// Build everything
+	assert(scratchSize < scratchBuffer.length);
 	
-	id<MTLBuffer> scratchBuffer = [_pipeline.device newBufferWithLength:scratchSize options:MTLResourceStorageModePrivate];
-	[_residencySet addAllocation:scratchBuffer];
-	[_residencySet commit];
+	// Build everything
 	
 	[_pipeline begin];
 
@@ -361,24 +365,23 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	if (primitiveDataHasChanged) {
 		for (IASManager *iasm in iasManagers) {
 			[iasm encodeBuildCommandsForPASes:encoder
-								scratchBuffer:MTL4BufferRangeMake(scratchBuffer.gpuAddress, scratchBuffer.length)];
+								scratchBuffer:MTL4BufferRangeMake(scratchBuffer.gpuAddress, scratchSize)];
 		}
 	}
 	
 	for (IASManager *iasm in iasManagers) {
 		[iasm encodeBuildCommandsForIAS:encoder
-						  scratchBuffer:MTL4BufferRangeMake(scratchBuffer.gpuAddress, scratchBuffer.length)];
+						  scratchBuffer:MTL4BufferRangeMake(scratchBuffer.gpuAddress, scratchSize)];
 	}
 
 	[encoder buildAccelerationStructure:_topLevelIAS
 							 descriptor:topLevelIASDescriptor
-						  scratchBuffer:MTL4BufferRangeMake(scratchBuffer.gpuAddress, scratchBuffer.length)];
+						  scratchBuffer:MTL4BufferRangeMake(scratchBuffer.gpuAddress, scratchSize)];
 
 	[encoder endEncoding];
 
 	[_pipeline end];
 	
-	[_residencySet removeAllocation:scratchBuffer];
 	[_residencySet commit];
 	
 	_lastRebuildTimeMs = [startTime timeIntervalSinceNow] * -1000.0;
