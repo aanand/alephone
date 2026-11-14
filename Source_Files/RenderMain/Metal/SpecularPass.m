@@ -141,6 +141,7 @@
 		NSLog(@"Failed to create intersection function table");
 		return nil;
 	}
+	intersectionFunctionTable.label = @"[SpecularPass] intersectionFunctionTable";
 	[_residencySet addAllocation:intersectionFunctionTable];
 
 	id<MTLFunctionHandle> intersectionFunctionHandle = [pipelineState functionHandleWithFunction:intersectionFunction];

@@ -75,21 +75,21 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	NSError *error;
 	staticIASManager = [[IASManager alloc] initWithPipeline:_pipeline
 								   primitiveDataElementSize:sizeof(RayTracingData)
+													  label:@"staticIASManager"
 													  error:&error];
 	if (!staticIASManager) {
 		NSLog(@"Failed to create staticIASManager: %@", error);
 		return false;
 	}
-	staticIASManager.label = @"staticIASManager";
 
 	dynamicIASManager = [[IASManager alloc] initWithPipeline:_pipeline
 									primitiveDataElementSize:sizeof(RayTracingData)
+													   label:@"dynamicIASManager"
 													   error:&error];
 	if (!dynamicIASManager) {
 		NSLog(@"Failed to create dynamicIASManager: %@", error);
 		return false;
 	}
-	dynamicIASManager.label = @"dynamicIASManager";
 	
 	_rasterizerVertexBuffer = [_pipeline.device newBufferWithLength:(sizeof(WorldVertex) * MAX_TRIANGLES * 3) options:MTLResourceStorageModeShared];
 	_rasterizerVertexBuffer.label = @"Triangle vertices";
@@ -332,6 +332,7 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	topLevelIASDescriptor.instanceDescriptorBuffer = MTL4BufferRangeMake(topLevelIASInstanceBuffer.gpuAddress, topLevelIASInstanceBuffer.length);
 	
 	_topLevelIAS = [_pipeline.device newAccelerationStructureWithDescriptor:topLevelIASDescriptor];
+	_topLevelIAS.label = @"[GeometryManager] topLevelIAS";
 	
 	[_residencySet addAllocation:topLevelIASInstanceBuffer];
 	[_residencySet addAllocation:_topLevelIAS];

@@ -18,6 +18,7 @@ static const NSUInteger verticesElementSize = sizeof(simd_float3) * 3;
 {
 	MetalPipeline* pipeline;
 	NSUInteger primitiveDataElementSize;
+	NSString *_label;
 	
 	id<MTLResidencySet> residencySet;
 	id<MTLBuffer> PASVertexBuffer;
@@ -35,13 +36,14 @@ static const NSUInteger verticesElementSize = sizeof(simd_float3) * 3;
 
 - (IASManager*) initWithPipeline:(MetalPipeline *)p
 		primitiveDataElementSize:(NSUInteger)pdes
+						   label:(NSString *)label
 						   error:(NSError *__autoreleasing *)error
 {
 	if (self = [super init]) {
 		pipeline = p;
 		primitiveDataElementSize = pdes;
 		
-		_label = [NSString stringWithFormat:@"%@", self];
+		_label = [NSString stringWithFormat:@"%@", label.length > 0 ? label : self];
 
 		MTLResidencySetDescriptor *residencySetDescriptor = [MTLResidencySetDescriptor new];
 		residencySetDescriptor.label = [NSString stringWithFormat:@"[%@] residencySet", _label];

@@ -17,9 +17,8 @@
 
 - (IASManager*) initWithPipeline:(MetalPipeline*)pipeline
 		primitiveDataElementSize:(NSUInteger)primitiveDataElementSize
+						   label:(NSString*)label
 						   error:(NSError**)error;
-
-@property (nonatomic, strong) NSString *label;
 
 /**
  For rebuilding everything. Avoid calling per-frame.
