@@ -30,7 +30,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) GeometryManager *geometryManager;
 @property (nonatomic) TextureManager *textureManager;
 
-@property (nonatomic) id<MTLFence> fenceToUpdate;
+@property (nonatomic) NSArray<id<MTLFence>>* fencesToAwait;
+@property (nonatomic) NSArray<id<MTLFence>>* fencesToUpdate;
 
 // Owned resources
 

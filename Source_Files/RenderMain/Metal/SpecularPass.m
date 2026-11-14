@@ -189,10 +189,11 @@
 		NSLog(@"Failed to create compute command encoder");
 		return;
 	}
-	encoder.label = @"SpecularPass";
+	encoder.label = [NSString stringWithFormat:@"Specular pass (frame %llu)", _view.frameNumber];
 	
 	[encoder setComputePipelineState:pipelineState];
-	[encoder waitForFence:_fenceToAwait beforeEncoderStages:MTLStageDispatch];
+	
+	for (id<MTLFence> fence in _fencesToAwait) [encoder waitForFence:fence beforeEncoderStages:MTLStageDispatch];
 
 	[argumentTable setResource:_geometryManager.topLevelIAS.gpuResourceID atBufferIndex:SpecularKernelAccelerationStructureIndex];
 	
@@ -214,8 +215,9 @@
 	MTLSize threadsPerThreadgroup = MTLSizeMake( w, h, 1 );
 	MTLSize threadsPerGrid = MTLSizeMake(_outputTexture.width, _outputTexture.height, 1);
 	[encoder dispatchThreads:threadsPerGrid threadsPerThreadgroup:threadsPerThreadgroup];
+
+	for (id<MTLFence> fence in _fencesToUpdate) [encoder updateFence:fence afterEncoderStages:MTLStageDispatch];
 	
-	[encoder updateFence:_fenceToUpdate afterEncoderStages:MTLStageDispatch];
 	[encoder endEncoding];
 }
 

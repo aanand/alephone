@@ -33,8 +33,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 // Control flow
 
-@property (nonatomic) id<MTLFence> fenceToAwait;
-@property (nonatomic) id<MTLFence> fenceToUpdate;
+@property (nonatomic) NSArray<id<MTLFence>>* fencesToAwait;
+@property (nonatomic) NSArray<id<MTLFence>>* fencesToUpdate;
 
 // Owned resources
 

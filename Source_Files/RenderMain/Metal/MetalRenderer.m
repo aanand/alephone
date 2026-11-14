@@ -115,6 +115,11 @@ API_AVAILABLE(macos(26.0))
 	specularPassFence = [pipeline.device newFence];
 	postProcessingPassFence = [pipeline.device newFence];
 	
+	initialPassFence.label = @"Initial pass fence";
+	rayTracingFence.label = @"Diffuse pass fence";
+	specularPassFence.label = @"Specular pass fence";
+	postProcessingPassFence.label = @"Post-processing pass fence";
+	
 	textureManager = [[TextureManager alloc] init];
 	textureManager.pipeline = pipeline;
 	
@@ -132,7 +137,6 @@ API_AVAILABLE(macos(26.0))
 	initialRender.uniformsBuffer = uniformsBuffer;
 	initialRender.geometryManager = geometryManager;
 	initialRender.textureManager = textureManager;
-	initialRender.fenceToUpdate = initialPassFence;
 
 	if (![initialRender compile]) {
 		return nil;
@@ -145,8 +149,6 @@ API_AVAILABLE(macos(26.0))
 	rayTracer.geometryManager = geometryManager;
 	rayTracer.uniformsBuffer = uniformsBuffer;
 	rayTracer.initialRender = initialRender;
-	rayTracer.fenceToAwait = initialPassFence;
-	rayTracer.fenceToUpdate = rayTracingFence;
 	
 	if (![rayTracer compile]) {
 		return nil;
@@ -159,8 +161,6 @@ API_AVAILABLE(macos(26.0))
 	specularPass.geometryManager = geometryManager;
 	specularPass.uniformsBuffer = uniformsBuffer;
 	specularPass.initialRender = initialRender;
-	specularPass.fenceToAwait = initialPassFence;
-	specularPass.fenceToUpdate = specularPassFence;
 	
 	if (![specularPass compile]) {
 		return nil;
@@ -333,9 +333,16 @@ API_AVAILABLE(macos(26.0))
 	NSDate *firstPassStart = [NSDate date];
 
 	[pipeline begin];
+
+	initialRender.fencesToUpdate = @[initialPassFence];
 	[initialRender encode];
+
+	rayTracer.fencesToAwait = @[initialPassFence];
 	[rayTracer encode];
+	
+	specularPass.fencesToAwait = @[initialPassFence];
 	[specularPass encode];
+
 	[pipeline end];
 
 	timing.FirstPass = [firstPassStart timeIntervalSinceNow] * -1000.0;
@@ -354,19 +361,19 @@ API_AVAILABLE(macos(26.0))
 	NSDate *finalPassStart = [NSDate date];
 	[pipeline begin];
 
-	NSArray<id<MTLFence>> *finalPassFences = @[];
+	finalRender.fencesToAwait = @[];
 	
 	if (POST_PROCESSING_TYPE == WaveletDenoise) {
 		[postProcessor encodeWaveletDenoiseUpdatingFence:postProcessingPassFence];
-		finalPassFences = @[postProcessingPassFence];
+		finalRender.fencesToAwait = @[postProcessingPassFence];
 	}
 	
 	if (POST_PROCESSING_TYPE == TAA) {
 		[postProcessor encodeTAAUpdatingFence:postProcessingPassFence];
-		finalPassFences = @[postProcessingPassFence];
+		finalRender.fencesToAwait = @[postProcessingPassFence];
 	}
 
-	[finalRender encodeToOutputTexture:metalDrawable.texture afterFences:finalPassFences];
+	[finalRender encodeToOutputTexture:metalDrawable.texture];
 
 	[pipeline end];
 	timing.FinalPass = [finalPassStart timeIntervalSinceNow] * -1000.0;

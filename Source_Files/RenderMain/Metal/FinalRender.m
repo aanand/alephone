@@ -75,7 +75,7 @@
 	[_residencySet commit];
 }
 
--(void) encodeToOutputTexture:(id<MTLTexture>)outputTexture afterFences:(NSArray<id<MTLFence>>*)fences
+-(void) encodeToOutputTexture:(id<MTLTexture>)outputTexture
 {
 	MTL4RenderPassDescriptor *configuration = [MTL4RenderPassDescriptor new];
 	configuration.colorAttachments[0].texture = outputTexture;
@@ -88,12 +88,10 @@
 		NSLog(@"Failed to create render command encoder");
 		return;
 	}
-	encoder.label = @"Final render";
+	encoder.label = [NSString stringWithFormat:@"Final render (frame %llu)", _view.frameNumber];
 	
-	for (id<MTLFence> fence in fences) {
-		[encoder waitForFence:fence beforeEncoderStages:MTLStageVertex];
-	}
-	
+	for (id<MTLFence> fence in _fencesToAwait) [encoder waitForFence:fence beforeEncoderStages:MTLStageVertex];
+
 	[encoder setRenderPipelineState:pipelineState];
 	[encoder setViewport:[_view getViewportWithPixelScaling:YES]];
 
@@ -107,6 +105,8 @@
 	[encoder setArgumentTable:fragmentArgumentTable atStages:MTLRenderStageFragment];
 	[encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
 	
+	for (id<MTLFence> fence in _fencesToUpdate) [encoder updateFence:fence afterEncoderStages:MTLStageFragment];
+
 	[encoder endEncoding];
 }
 

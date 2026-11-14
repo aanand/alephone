@@ -31,6 +31,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) id<MTLTexture> postProcessingOutputTexture;
 @property (nonatomic) id<MTLBuffer> uniformsBuffer;
 
+@property (nonatomic) NSArray<id<MTLFence>>* fencesToAwait;
+@property (nonatomic) NSArray<id<MTLFence>>* fencesToUpdate;
+
 // Outputs
 
 @property (nonatomic, readonly) id<MTLResidencySet> residencySet;
@@ -40,7 +43,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (bool) compileForPixelFormat:(MTLPixelFormat)pixelFormat;
 - (id<MTLTexture>)HUDTexture;
 - (void) setHUDTexture:(id<MTLTexture>)hudTexture;
-- (void) encodeToOutputTexture:(id<MTLTexture>)outputTexture afterFences:(NSArray<id<MTLFence>>*)fences;
+- (void) encodeToOutputTexture:(id<MTLTexture>)outputTexture;
 
 @end
 

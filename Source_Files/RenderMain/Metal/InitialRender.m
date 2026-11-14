@@ -329,9 +329,11 @@ const NSString *fragmentFunctionName = @"initialRenderFragmentShader";
 		NSLog(@"Failed to create render command encoder");
 		return;
 	}
-	renderPassEncoder.label = @"Initial render";
+	renderPassEncoder.label = [NSString stringWithFormat:@"Initial render (frame %llu)", _view.frameNumber];
 	
 	[renderPassEncoder setRenderPipelineState:pipelineState];
+
+	for (id<MTLFence> fence in _fencesToAwait) [renderPassEncoder waitForFence:fence beforeEncoderStages:MTLStageVertex];
 
 	[renderPassEncoder setDepthStencilState:depthStencilState];
 	[renderPassEncoder setViewport:[_view getViewportWithPixelScaling:NO]];
@@ -347,7 +349,8 @@ const NSString *fragmentFunctionName = @"initialRenderFragmentShader";
 	[renderPassEncoder setArgumentTable:fragmentArgumentTable atStages:MTLRenderStageFragment];
 	[renderPassEncoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:(_geometryManager.numRasterizerTriangles * 3)];
 
-	[renderPassEncoder updateFence:_fenceToUpdate afterEncoderStages:MTLStageFragment];
+	for (id<MTLFence> fence in _fencesToUpdate) [renderPassEncoder updateFence:fence afterEncoderStages:MTLStageFragment];
+
 	[renderPassEncoder endEncoding];
 }
 
