@@ -40,6 +40,7 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	MTL4InstanceAccelerationStructureDescriptor *topLevelIASDescriptor;
 	
 	id<MTLBuffer> scratchBuffer;
+	id<MTLResidencySet> _residencySet;
 }
 
 -(instancetype)initWithPipeline:(MetalPipeline *)pipeline {
@@ -131,7 +132,9 @@ uint getMask(bool isEnabled, bool isTransparent) {
 
 	[staticIASManager commitGeometry];
 	[dynamicIASManager commitGeometry];
+}
 
+-(void)encodeBuildCommandsForAllGeometry {
 	[self buildAccelerationStructureWithChangesTo:@[staticIASManager, dynamicIASManager]
 						  primitiveDataHasChanged:YES
 											label:@"Full IAS build"];
@@ -147,7 +150,9 @@ uint getMask(bool isEnabled, bool isTransparent) {
 -(void)finishUpdatingDynamicGeometry {
 	[self writeDynamicTrianglesToVertexBuffer];
 	[dynamicIASManager commitInstances];
+}
 
+-(void)encodeBuildCommandsForDynamicGeometry {
 	[self buildAccelerationStructureWithChangesTo:@[dynamicIASManager]
 						  primitiveDataHasChanged:NO
 											label:[NSString stringWithFormat:@"Dynamic IAS build (frame #%llu)", _view.frameNumber]];
@@ -355,10 +360,6 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	
 	assert(scratchSize < scratchBuffer.length);
 	
-	// Build everything
-	
-	[_pipeline begin];
-
 	id<MTL4ComputeCommandEncoder> encoder = [_pipeline.commandBuffer computeCommandEncoder];
 	encoder.label = label;
 	
@@ -378,13 +379,9 @@ uint getMask(bool isEnabled, bool isTransparent) {
 							 descriptor:topLevelIASDescriptor
 						  scratchBuffer:MTL4BufferRangeMake(scratchBuffer.gpuAddress, scratchSize)];
 
+	for (id<MTLFence> fence in _fencesToUpdate) [encoder updateFence:fence afterEncoderStages:MTLStageAccelerationStructure];
+	
 	[encoder endEncoding];
-
-	[_pipeline end];
-	
-	[_residencySet commit];
-	
-	_lastRebuildTimeMs = [startTime timeIntervalSinceNow] * -1000.0;
 }
 
 @end

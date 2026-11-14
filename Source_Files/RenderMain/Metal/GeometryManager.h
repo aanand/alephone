@@ -18,6 +18,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic) View *view;
 @property (nonatomic) TextureManager *textureManager;
+@property (nonatomic) NSArray<id<MTLFence>> *fencesToUpdate;
 
 // Triangle data for rasterizer
 @property (nonatomic, readonly) id<MTLBuffer> rasterizerVertexBuffer;
@@ -27,9 +28,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) id<MTLBuffer> perInstanceDataBuffer;
 @property (nonatomic, readonly) id<MTLAccelerationStructure> topLevelIAS;
 
-@property (nonatomic, readonly) id<MTLResidencySet> residencySet;
-@property (nonatomic, readonly) double lastRebuildTimeMs;
-
 - (instancetype) initWithPipeline:(MetalPipeline*)pipeline;
 - (bool) compile;
 
@@ -37,6 +35,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void) finishUpdatingAllGeometry;
 - (void) startUpdatingDynamicGeometry;
 - (void) finishUpdatingDynamicGeometry;
+
+- (void) encodeBuildCommandsForAllGeometry;
+- (void) encodeBuildCommandsForDynamicGeometry;
 
 - (void) addStaticPolygon:(MetalPolygon*)polygon;
 - (void) addDynamicPolygon:(MetalPolygon*)polygon withID:(int)ID enabled:(BOOL)isEnabled;

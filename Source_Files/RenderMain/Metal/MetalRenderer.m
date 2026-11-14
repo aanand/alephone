@@ -67,6 +67,7 @@ API_AVAILABLE(macos(26.0))
 	LoadingScreen *loadingScreen;
 	Terminal *terminal;
 	
+	id<MTLFence> dynamicASBuildFence;
 	id<MTLFence> initialPassFence;
 	id<MTLFence> rayTracingFence;
 	id<MTLFence> specularPassFence;
@@ -102,11 +103,13 @@ API_AVAILABLE(macos(26.0))
 	uniformsBuffer = [pipeline.device newBufferWithLength:sizeof(Uniforms) options:MTLResourceStorageModeShared];
 	uniformsBuffer.label = @"Uniforms";
 
+	dynamicASBuildFence = [pipeline.device newFence];
 	initialPassFence = [pipeline.device newFence];
 	rayTracingFence = [pipeline.device newFence];
 	specularPassFence = [pipeline.device newFence];
 	postProcessingPassFence = [pipeline.device newFence];
 	
+	dynamicASBuildFence.label = @"Dynamic AS build fence";
 	initialPassFence.label = @"Initial pass fence";
 	rayTracingFence.label = @"Diffuse pass fence";
 	specularPassFence.label = @"Specular pass fence";
@@ -259,6 +262,11 @@ API_AVAILABLE(macos(26.0))
 - (void) finishUpdatingAllGeometry {
 	[geometryManager finishUpdatingAllGeometry];
 	[textureManager finishUpdatingAllGeometry];
+
+	// We're needlessly building dynamic geometry twice on level load, although the perf hit is negligible
+	[pipeline begin];
+	[geometryManager encodeBuildCommandsForAllGeometry];
+	[pipeline end];
 }
 
 - (void) startUpdatingDynamicGeometry {
@@ -321,14 +329,17 @@ API_AVAILABLE(macos(26.0))
 	metalDrawable = [metalLayer nextDrawable];
 
 	[pipeline begin];
+	
+	geometryManager.fencesToUpdate = @[dynamicASBuildFence];
+	[geometryManager encodeBuildCommandsForDynamicGeometry];
 
 	initialRender.fencesToUpdate = @[initialPassFence];
 	[initialRender encode];
 
-	rayTracer.fencesToAwait = @[initialPassFence];
+	rayTracer.fencesToAwait = @[initialPassFence, dynamicASBuildFence];
 	[rayTracer encode];
 	
-	specularPass.fencesToAwait = @[initialPassFence];
+	specularPass.fencesToAwait = @[initialPassFence, dynamicASBuildFence];
 	[specularPass encode];
 
 	[pipeline end];
