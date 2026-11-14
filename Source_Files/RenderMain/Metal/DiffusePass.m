@@ -1,14 +1,14 @@
 //
-//  RayTracer.m
+//  DiffusePass.m
 //  AlephOne
 //
 //  Created by Aanand Prasad on 01/11/2026.
 //
 
-#import "RayTracer.h"
+#import "DiffusePass.h"
 #import "Common.h"
 
-@implementation RayTracer
+@implementation DiffusePass
 {
 	id<MTLComputePipelineState> pipelineState;
 	id<MTL4ArgumentTable> argumentTable;

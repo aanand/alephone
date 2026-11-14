@@ -1,5 +1,5 @@
 //
-//  RayTracer.h
+//  DiffusePass.h
 //  AlephOne
 //
 //  Created by Aanand Prasad on 01/11/2026.
@@ -17,7 +17,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface RayTracer : NSObject
+@interface DiffusePass : NSObject
 
 // Dependencies
 

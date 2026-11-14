@@ -22,7 +22,7 @@
 #include "GeometryManager.h"
 #include "TextureManager.h"
 #include "InitialRender.h"
-#include "RayTracer.h"
+#include "DiffusePass.h"
 #include "SpecularPass.h"
 #include "PostProcessor.h"
 #include "FinalRender.h"
@@ -60,7 +60,7 @@ API_AVAILABLE(macos(26.0))
 	TextureManager *textureManager;
 
 	InitialRender *initialRender;
-	RayTracer *rayTracer;
+	DiffusePass *diffusePass;
 	SpecularPass *specularPass;
 	PostProcessor *postProcessor;
 	FinalRender *finalRender;
@@ -69,7 +69,7 @@ API_AVAILABLE(macos(26.0))
 	
 	id<MTLFence> dynamicASBuildFence;
 	id<MTLFence> initialPassFence;
-	id<MTLFence> rayTracingFence;
+	id<MTLFence> diffusePassFence;
 	id<MTLFence> specularPassFence;
 	id<MTLFence> postProcessingPassFence;
 	
@@ -105,13 +105,13 @@ API_AVAILABLE(macos(26.0))
 
 	dynamicASBuildFence = [pipeline.device newFence];
 	initialPassFence = [pipeline.device newFence];
-	rayTracingFence = [pipeline.device newFence];
+	diffusePassFence = [pipeline.device newFence];
 	specularPassFence = [pipeline.device newFence];
 	postProcessingPassFence = [pipeline.device newFence];
 	
 	dynamicASBuildFence.label = @"Dynamic AS build fence";
 	initialPassFence.label = @"Initial pass fence";
-	rayTracingFence.label = @"Diffuse pass fence";
+	diffusePassFence.label = @"Diffuse pass fence";
 	specularPassFence.label = @"Specular pass fence";
 	postProcessingPassFence.label = @"Post-processing pass fence";
 	
@@ -137,15 +137,15 @@ API_AVAILABLE(macos(26.0))
 		return nil;
 	}
 
-	rayTracer = [[RayTracer alloc] init];
-	rayTracer.pipeline = pipeline;
-	rayTracer.view = _view;
-	rayTracer.textureManager = textureManager;
-	rayTracer.geometryManager = geometryManager;
-	rayTracer.uniformsBuffer = uniformsBuffer;
-	rayTracer.initialRender = initialRender;
+	diffusePass = [[DiffusePass alloc] init];
+	diffusePass.pipeline = pipeline;
+	diffusePass.view = _view;
+	diffusePass.textureManager = textureManager;
+	diffusePass.geometryManager = geometryManager;
+	diffusePass.uniformsBuffer = uniformsBuffer;
+	diffusePass.initialRender = initialRender;
 	
-	if (![rayTracer compile]) {
+	if (![diffusePass compile]) {
 		return nil;
 	}
 	
@@ -165,7 +165,7 @@ API_AVAILABLE(macos(26.0))
 	postProcessor.pipeline = pipeline;
 	postProcessor.view = _view;
 	postProcessor.initialRender = initialRender;
-	postProcessor.rayTracingOutputTexture = rayTracer.outputTexture;
+	postProcessor.rayTracingOutputTexture = diffusePass.outputTexture;
 	postProcessor.uniformsBuffer = uniformsBuffer;
 	
 	if (![postProcessor compile]) {
@@ -178,7 +178,7 @@ API_AVAILABLE(macos(26.0))
 	finalRender.postProcessingType = POST_PROCESSING_TYPE;
 	finalRender.diffuseAlbedoTexture = initialRender.diffuseAlbedoTexture;
 	finalRender.specularPassOutputTexture = specularPass.outputTexture;
-	finalRender.rayTracingOutputTexture = rayTracer.outputTexture;
+	finalRender.rayTracingOutputTexture = diffusePass.outputTexture;
 	finalRender.postProcessingScratchTexture = postProcessor.scratchTexture;
 	finalRender.postProcessingOutputTexture = postProcessor.outputTexture;
 	finalRender.uniformsBuffer = uniformsBuffer;
@@ -240,7 +240,7 @@ API_AVAILABLE(macos(26.0))
 													  options:MTLResourceStorageModeShared];
 	lightSourcesBuffer.label = @"lightSourcesBuffer";
 	
-	[rayTracer setLightSourcesBuffer:lightSourcesBuffer];
+	[diffusePass setLightSourcesBuffer:lightSourcesBuffer];
 	[specularPass setLightSourcesBuffer:lightSourcesBuffer];
 }
 
@@ -336,9 +336,9 @@ API_AVAILABLE(macos(26.0))
 	initialRender.fencesToUpdate = @[initialPassFence];
 	[initialRender encode];
 
-	rayTracer.fencesToAwait = @[initialPassFence, dynamicASBuildFence];
-	rayTracer.fencesToUpdate = @[rayTracingFence];
-	[rayTracer encode];
+	diffusePass.fencesToAwait = @[initialPassFence, dynamicASBuildFence];
+	diffusePass.fencesToUpdate = @[diffusePassFence];
+	[diffusePass encode];
 	
 	specularPass.fencesToAwait = @[initialPassFence, dynamicASBuildFence];
 	specularPass.fencesToUpdate = @[specularPassFence];
@@ -357,7 +357,7 @@ API_AVAILABLE(macos(26.0))
 
 		finalRender.fencesToAwait = @[];
 	} else {
-		finalRender.fencesToAwait = @[rayTracingFence, specularPassFence];
+		finalRender.fencesToAwait = @[diffusePassFence, specularPassFence];
 	}
 
 	[finalRender encodeToOutputTexture:metalDrawable.texture];
