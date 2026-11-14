@@ -36,13 +36,6 @@
 const bool FULL_PATH_TRACING = true;
 const PostProcessingType POST_PROCESSING_TYPE = NoPostProcessing;
 
-typedef struct {
-	double ASRebuild;
-	double FirstPass;
-	double Denoise;
-	double FinalPass;
-} Timing;
-
 API_AVAILABLE(macos(26.0))
 @implementation MetalRenderer
 {
@@ -58,7 +51,6 @@ API_AVAILABLE(macos(26.0))
 
 	Sky sky;
 	Camera camera;
-	Timing timing;
 	
 	// Metal pipeline internals
 	
@@ -276,8 +268,6 @@ API_AVAILABLE(macos(26.0))
 
 - (void) finishUpdatingDynamicGeometry {
 	[geometryManager finishUpdatingDynamicGeometry];
-	timing.ASRebuild = geometryManager.lastRebuildTimeMs;
-
 	[textureManager finishUpdatingDynamicGeometry];
 }
 
@@ -330,8 +320,6 @@ API_AVAILABLE(macos(26.0))
 		
 	metalDrawable = [metalLayer nextDrawable];
 
-	NSDate *firstPassStart = [NSDate date];
-
 	[pipeline begin];
 
 	initialRender.fencesToUpdate = @[initialPassFence];
@@ -345,20 +333,12 @@ API_AVAILABLE(macos(26.0))
 
 	[pipeline end];
 
-	timing.FirstPass = [firstPassStart timeIntervalSinceNow] * -1000.0;
-	
-	NSDate *denoiseStart = [NSDate date];
 	if (POST_PROCESSING_TYPE == TemporalUpscale) {
 		[postProcessor encodeTemporalUpscaleUpdatingFence:postProcessingPassFence];
-		timing.Denoise = [denoiseStart timeIntervalSinceNow] * -1000.0;
 	} else if (POST_PROCESSING_TYPE == TemporalDenoisedUpscale) {
 		[postProcessor encodeTemporalDenoisedUpscaleUpdatingFence:postProcessingPassFence];
-		timing.Denoise = [denoiseStart timeIntervalSinceNow] * -1000.0;
-	} else {
-		timing.Denoise = 0.0;
 	}
 
-	NSDate *finalPassStart = [NSDate date];
 	[pipeline begin];
 
 	finalRender.fencesToAwait = @[];
@@ -376,16 +356,9 @@ API_AVAILABLE(macos(26.0))
 	[finalRender encodeToOutputTexture:metalDrawable.texture];
 
 	[pipeline end];
-	timing.FinalPass = [finalPassStart timeIntervalSinceNow] * -1000.0;
 
 	[pipeline.commandQueue waitForDrawable:metalDrawable];
 	[pipeline.commandQueue signalDrawable:metalDrawable];
-
-//	NSLog(@"-----------------------------");
-//	NSLog(@"AS rebuild : %.2f", timing.ASRebuild);
-//	NSLog(@"First pass : %.2f", timing.FirstPass);
-//	NSLog(@"Denoise    : %.2f", timing.Denoise);
-//	NSLog(@"Final pass : %.2f", timing.FinalPass);
 }
 
 -(void)setHUDSurface:(SDL_Surface *)surface {
