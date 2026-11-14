@@ -132,7 +132,8 @@
 	pipelineDesc.computeFunction = function;
 	pipelineDesc.linkedFunctions = linkedFunctions;
 	pipelineDesc.maxCallStackDepth = 4;
-	
+	pipelineDesc.label = @"DiffusePass";
+
 	pipelineState = [_pipeline.device newComputePipelineStateWithDescriptor:pipelineDesc
 																	options:MTLPipelineOptionNone
 																 reflection:nil

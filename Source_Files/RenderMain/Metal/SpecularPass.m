@@ -110,6 +110,7 @@
 	pipelineDesc.computeFunction = function;
 	pipelineDesc.linkedFunctions = linkedFunctions;
 	pipelineDesc.maxCallStackDepth = 4;
+	pipelineDesc.label = @"SpecularPass";
 	
 	pipelineState = [_pipeline.device newComputePipelineStateWithDescriptor:pipelineDesc
 																	options:MTLPipelineOptionNone
@@ -188,7 +189,7 @@
 		NSLog(@"Failed to create compute command encoder");
 		return;
 	}
-	encoder.label = @"Ray tracing";
+	encoder.label = @"SpecularPass";
 	
 	[encoder setComputePipelineState:pipelineState];
 	[encoder waitForFence:_fenceToAwait beforeEncoderStages:MTLStageDispatch];
