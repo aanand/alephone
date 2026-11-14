@@ -819,6 +819,7 @@ MetalSprite* GetSprite(short objectIdx, object_data *object) {
 		.lightSourceIndex = NONE,
 		.normal = simd_make_float3(-cos(rotation), -sin(rotation), 0.0),
 		// No need for tangent, as long as sprites don't have normal maps
+		.tangent = simd_make_float4(0.0),
 		.material = material,
 	};
 	

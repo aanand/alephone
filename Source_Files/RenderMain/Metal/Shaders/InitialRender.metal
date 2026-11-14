@@ -103,7 +103,7 @@ initialRenderFragmentShader(RasterizerData in [[stage_in]],
 	}
 
 	float3 texelNormal = normalMap.sample(sam, in.textureCoordinate).xyz * 2.0 - 1.0;
-	float3 normal = projectNormal(texelNormal, in.surfaceNormal, in.surfaceTangent);
+	float3 normal = (length(in.surfaceTangent.xyz) > 0.0) ? projectNormal(texelNormal, in.surfaceNormal, in.surfaceTangent) : in.surfaceNormal;
 
 	float2 currentXY = in.position.xy / float2(uniforms.resolution) * 2.0 - 1.0;
 	float2 previousXY = in.previousPosition.xy / in.previousPosition.w;
