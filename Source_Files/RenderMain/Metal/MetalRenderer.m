@@ -337,31 +337,27 @@ API_AVAILABLE(macos(26.0))
 	[initialRender encode];
 
 	rayTracer.fencesToAwait = @[initialPassFence, dynamicASBuildFence];
+	rayTracer.fencesToUpdate = @[rayTracingFence];
 	[rayTracer encode];
 	
 	specularPass.fencesToAwait = @[initialPassFence, dynamicASBuildFence];
+	specularPass.fencesToUpdate = @[specularPassFence];
 	[specularPass encode];
 
-	[pipeline end];
+	if (POST_PROCESSING_TYPE == TemporalUpscale || POST_PROCESSING_TYPE == TemporalDenoisedUpscale) {
+		[pipeline end];
+		
+		if (POST_PROCESSING_TYPE == TemporalUpscale) {
+			[postProcessor encodeTemporalUpscaleUpdatingFence:postProcessingPassFence];
+		} else if (POST_PROCESSING_TYPE == TemporalDenoisedUpscale) {
+			[postProcessor encodeTemporalDenoisedUpscaleUpdatingFence:postProcessingPassFence];
+		}
+		
+		[pipeline begin];
 
-	if (POST_PROCESSING_TYPE == TemporalUpscale) {
-		[postProcessor encodeTemporalUpscaleUpdatingFence:postProcessingPassFence];
-	} else if (POST_PROCESSING_TYPE == TemporalDenoisedUpscale) {
-		[postProcessor encodeTemporalDenoisedUpscaleUpdatingFence:postProcessingPassFence];
-	}
-
-	[pipeline begin];
-
-	finalRender.fencesToAwait = @[];
-	
-	if (POST_PROCESSING_TYPE == WaveletDenoise) {
-		[postProcessor encodeWaveletDenoiseUpdatingFence:postProcessingPassFence];
-		finalRender.fencesToAwait = @[postProcessingPassFence];
-	}
-	
-	if (POST_PROCESSING_TYPE == TAA) {
-		[postProcessor encodeTAAUpdatingFence:postProcessingPassFence];
-		finalRender.fencesToAwait = @[postProcessingPassFence];
+		finalRender.fencesToAwait = @[];
+	} else {
+		finalRender.fencesToAwait = @[rayTracingFence, specularPassFence];
 	}
 
 	[finalRender encodeToOutputTexture:metalDrawable.texture];
