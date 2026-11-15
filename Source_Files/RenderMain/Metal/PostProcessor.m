@@ -33,12 +33,12 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 }
 
 -(bool)compile {
-	denoisePipeline = [self compileComputePipelineWithFunctionName:@"denoiseKernel"];
+	denoisePipeline = [_pipeline computePipelineWithFunctionName:@"denoiseKernel"];
 	if (!denoisePipeline) {
 		return false;
 	}
 	
-	taaPipeline = [self compileComputePipelineWithFunctionName:@"TAA"];
+	taaPipeline = [_pipeline computePipelineWithFunctionName:@"TAA"];
 	if (!taaPipeline) {
 		return false;
 	}
@@ -104,19 +104,6 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 	return true;
 }
 
-- (id<MTLComputePipelineState>) compileComputePipelineWithFunctionName:(NSString*)functionName {
-	NSError *error;
-	id<MTLFunction> function = [_pipeline.defaultLibrary newFunctionWithName:functionName];
-	
-	id<MTLComputePipelineState> state = [_pipeline.device newComputePipelineStateWithFunction:function
-																					   error:&error];
-	if (error) {
-		NSLog(@"%@", error);
-	}
-	
-	return state;
-}
-
 - (bool) setupTemporalScaler {
 	if (![MTLFXTemporalScalerDescriptor supportsMetal4FX:_pipeline.device]) {
 		NSLog(@"Temporal scaler is unsupported");
@@ -180,7 +167,7 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 }
 
 -(void) encodeWaveletDenoiseUpdatingFence:(id<MTLFence>)fence {
-	id<MTL4ComputeCommandEncoder> encoder = [self createComputeCommandEncoderForPipeline:denoisePipeline label:@"Denoise"];
+	id<MTL4ComputeCommandEncoder> encoder = [_pipeline createComputeCommandEncoderForPipeline:denoisePipeline label:@"Denoise"];
 
 	MTLSize threadsPerGrid = MTLSizeMake(_rayTracingOutputTexture.width, _rayTracingOutputTexture.height, 1);
 	
@@ -204,7 +191,7 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 		[encoder setArgumentTable:argumentTable];
 		
 		[encoder dispatchThreads:threadsPerGrid
-		   threadsPerThreadgroup:[self getThreadsPerThreadgroupForPipeline:denoisePipeline]];
+		   threadsPerThreadgroup:[_pipeline getThreadsPerThreadgroupForPipeline:denoisePipeline]];
 		
 		if (i < waveletDenoisePasses.count - 1) {
 			[encoder barrierAfterEncoderStages:MTLStageDispatch
@@ -221,7 +208,7 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 }
 
 -(void) encodeTAAUpdatingFence:(id<MTLFence>)fence {
-	id<MTL4ComputeCommandEncoder> encoder = [self createComputeCommandEncoderForPipeline:taaPipeline label:@"TAA"];
+	id<MTL4ComputeCommandEncoder> encoder = [_pipeline createComputeCommandEncoderForPipeline:taaPipeline label:@"TAA"];
 	
 	MTLSize threadsPerGrid = MTLSizeMake(_rayTracingOutputTexture.width, _rayTracingOutputTexture.height, 1);
 
@@ -236,29 +223,10 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 	[encoder setArgumentTable:argumentTable];
 	
 	[encoder dispatchThreads:threadsPerGrid
-	   threadsPerThreadgroup:[self getThreadsPerThreadgroupForPipeline:taaPipeline]];
+	   threadsPerThreadgroup:[_pipeline getThreadsPerThreadgroupForPipeline:taaPipeline]];
 	
 	[encoder updateFence:fence afterEncoderStages:MTLStageDispatch];
 	[encoder endEncoding];
-}
-
--(id<MTL4ComputeCommandEncoder>) createComputeCommandEncoderForPipeline:(id<MTLComputePipelineState>)pipelineState
-																  label:(NSString*)label
-{
-	id<MTL4ComputeCommandEncoder> encoder = [_pipeline.commandBuffer computeCommandEncoder];
-	if (!encoder) {
-		NSLog(@"Failed to create encoder for '%@'", label);
-		return nil;
-	}
-	encoder.label = label;
-	[encoder setComputePipelineState:pipelineState];
-	return encoder;
-}
-
--(MTLSize) getThreadsPerThreadgroupForPipeline:(id<MTLComputePipelineState>)pipelineState {
-	NSUInteger w = pipelineState.threadExecutionWidth;
-	NSUInteger h = pipelineState.maxTotalThreadsPerThreadgroup / w;
-	return MTLSizeMake( w, h, 1 );
 }
 
 -(void) encodeTemporalUpscaleUpdatingFence:(id<MTLFence>)fence {

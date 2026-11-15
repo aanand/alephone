@@ -62,6 +62,38 @@
 	return state;
 }
 
+- (id<MTLComputePipelineState>) computePipelineWithFunctionName:(NSString*)functionName {
+	NSError *error;
+	id<MTLFunction> function = [_defaultLibrary newFunctionWithName:functionName];
+	
+	id<MTLComputePipelineState> state = [_device newComputePipelineStateWithFunction:function
+																			   error:&error];
+	if (error) {
+		NSLog(@"%@", error);
+	}
+	
+	return state;
+}
+
+-(id<MTL4ComputeCommandEncoder>) createComputeCommandEncoderForPipeline:(id<MTLComputePipelineState>)pipelineState
+																  label:(NSString*)label
+{
+	id<MTL4ComputeCommandEncoder> encoder = [_commandBuffer computeCommandEncoder];
+	if (!encoder) {
+		NSLog(@"Failed to create encoder for '%@'", label);
+		return nil;
+	}
+	encoder.label = label;
+	[encoder setComputePipelineState:pipelineState];
+	return encoder;
+}
+
+-(MTLSize) getThreadsPerThreadgroupForPipeline:(id<MTLComputePipelineState>)pipelineState {
+	NSUInteger w = pipelineState.threadExecutionWidth;
+	NSUInteger h = pipelineState.maxTotalThreadsPerThreadgroup / w;
+	return MTLSizeMake( w, h, 1 );
+}
+
 - (void) begin {
 	assert(!isRunning);
 	isRunning = true;
