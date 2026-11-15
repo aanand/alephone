@@ -269,7 +269,7 @@ float3 collectRefractedSample(float3 xV, float3 nV,
 			fcol *= absorb(defaultAbsorption, currentResult.distance);
 		}
 
-		if (currentData->surface.material.isTransparent) {
+		if (currentData->surface.material.isRefractive) {
 			isInMedium = !isInMedium;
 
 			bool isEntering = dot(currentDirection, currentData->surface.normal) < 0.0;
@@ -381,7 +381,7 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 	float3 xV = origin + (direction * initialRayResult.distance);
 	float3 nV = context.normalBuffer->read(context.tid).xyz * 2.0 - 1.0;
 
-	if (initialHitData->surface.material.isTransparent) {
+	if (initialHitData->surface.material.isRefractive) {
 		return collectRefractedSample(xV, nV, direction, initialRayResult, initialHitData, rayTracer, context, seed);
 	}
 	

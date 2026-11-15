@@ -198,7 +198,7 @@ typedef struct {
 	float f0;
 	float roughness;
 
-	bool isTransparent;
+	bool isRefractive;
 	float refractiveIndex;
 } Material;
 

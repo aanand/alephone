@@ -236,7 +236,7 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	[dynamicIASManager addInstanceOfPrimitive:primitiveIdx.unsignedLongValue
 								withTransform:polygon.instanceTransform
 								   instanceID:instanceID
-										 mask:getMask(isEnabled, polygon.surface.material.isTransparent)];
+										 mask:getMask(isEnabled, polygon.surface.material.isRefractive)];
 }
 
 -(void)addDynamicWall:(MetalWall *)wall enabled:(BOOL)isEnabled {
@@ -257,7 +257,7 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	[dynamicIASManager addInstanceOfPrimitive:0 // verticalQuadPrimitive
 								withTransform:wall.instanceTransform
 								   instanceID:instanceID
-										 mask:getMask(isEnabled, wall.surface.material.isTransparent)];
+										 mask:getMask(isEnabled, wall.surface.material.isRefractive)];
 }
 
 - (void) updateSprite:(MetalSprite *)sprite {
@@ -278,7 +278,7 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	[dynamicIASManager addInstanceOfPrimitive:0 // verticalQuadPrimitive
 								withTransform:sprite.instanceTransform
 								   instanceID:instanceID
-										 mask:getMask(true, sprite.surface.material.isTransparent)];
+										 mask:getMask(true, sprite.surface.material.isRefractive)];
 }
 
 
