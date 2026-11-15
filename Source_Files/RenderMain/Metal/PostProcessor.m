@@ -33,12 +33,12 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 }
 
 -(bool)compile {
-	denoisePipeline = [_pipeline computePipelineWithFunctionName:@"denoiseKernel"];
+	denoisePipeline = [_pipeline computePipelineWithFunctionName:@"denoiseKernel" label:@"Wavelet Denoise"];
 	if (!denoisePipeline) {
 		return false;
 	}
 	
-	taaPipeline = [_pipeline computePipelineWithFunctionName:@"TAA"];
+	taaPipeline = [_pipeline computePipelineWithFunctionName:@"TAA" label:@"TAA"];
 	if (!taaPipeline) {
 		return false;
 	}

@@ -62,12 +62,18 @@
 	return state;
 }
 
-- (id<MTLComputePipelineState>) computePipelineWithFunctionName:(NSString*)functionName {
+- (id<MTLComputePipelineState>) computePipelineWithFunctionName:(NSString*)functionName label:(NSString *)label {
 	NSError *error;
 	id<MTLFunction> function = [_defaultLibrary newFunctionWithName:functionName];
 	
-	id<MTLComputePipelineState> state = [_device newComputePipelineStateWithFunction:function
-																			   error:&error];
+	MTLComputePipelineDescriptor *desc = [MTLComputePipelineDescriptor new];
+	desc.computeFunction = function;
+	desc.label = label;
+	
+	id<MTLComputePipelineState> state = [_device newComputePipelineStateWithDescriptor:desc
+																			   options:MTLPipelineOptionNone
+																			reflection:nil
+																				 error:&error];
 	if (error) {
 		NSLog(@"%@", error);
 	}

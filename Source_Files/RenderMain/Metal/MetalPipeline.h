@@ -25,7 +25,8 @@
 															   label:(NSString*)label
 														 pixelFormat:(MTLPixelFormat)pixelFormat;
 
-- (id<MTLComputePipelineState>) computePipelineWithFunctionName:(NSString*)functionName;
+- (id<MTLComputePipelineState>) computePipelineWithFunctionName:(NSString*)functionName
+														  label:(NSString*)label;
 
 -(id<MTL4ComputeCommandEncoder>) createComputeCommandEncoderForPipeline:(id<MTLComputePipelineState>)pipelineState
 																  label:(NSString*)label;
