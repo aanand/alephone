@@ -24,7 +24,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 // Inputs
 
-@property (nonatomic) id<MTLTexture> rayTracingOutputTexture;
+@property (nonatomic) id<MTLTexture> inputTexture;
 @property (nonatomic) id<MTLBuffer> uniformsBuffer;
 
 // Outputs

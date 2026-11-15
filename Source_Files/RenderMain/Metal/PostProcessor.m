@@ -96,8 +96,8 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 		[_residencySet addAllocation:texture];
 	}
 
-	NSAssert(_rayTracingOutputTexture != nil, @"rayTracingOutputTexture is not set");
-	[_residencySet addAllocation:_rayTracingOutputTexture];
+	NSAssert(_inputTexture != nil, @"inputTexture is not set");
+	[_residencySet addAllocation:_inputTexture];
 	
 	[_residencySet commit];
 
@@ -169,14 +169,14 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 -(void) encodeWaveletDenoiseUpdatingFence:(id<MTLFence>)fence {
 	id<MTL4ComputeCommandEncoder> encoder = [_pipeline createComputeCommandEncoderForPipeline:denoisePipeline label:@"Denoise"];
 
-	MTLSize threadsPerGrid = MTLSizeMake(_rayTracingOutputTexture.width, _rayTracingOutputTexture.height, 1);
+	MTLSize threadsPerGrid = MTLSizeMake(_inputTexture.width, _inputTexture.height, 1);
 	
 	DenoiseConfig *configs = (DenoiseConfig*)denoiseConfigBuffer.contents;
 	for (int i = 0; i < waveletDenoisePasses.count; i++) {
 		configs[i].step = waveletDenoisePasses[i].unsignedIntValue;
 	}
 	
-	id<MTLTexture> currentInput = _rayTracingOutputTexture;
+	id<MTLTexture> currentInput = _inputTexture;
 	id<MTLTexture> currentOutput = (waveletDenoisePasses.count % 2 == 1) ? _outputTexture : _scratchTexture;
 
 	for (int i = 0; i < waveletDenoisePasses.count; i++) {
@@ -210,13 +210,13 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 -(void) encodeTAAUpdatingFence:(id<MTLFence>)fence {
 	id<MTL4ComputeCommandEncoder> encoder = [_pipeline createComputeCommandEncoderForPipeline:taaPipeline label:@"TAA"];
 	
-	MTLSize threadsPerGrid = MTLSizeMake(_rayTracingOutputTexture.width, _rayTracingOutputTexture.height, 1);
+	MTLSize threadsPerGrid = MTLSizeMake(_inputTexture.width, _inputTexture.height, 1);
 
 	id<MTLTexture> previousOutput = (_view.frameNumber % 2 == 0) ? _scratchTexture : _outputTexture;
 	id<MTLTexture> currentOutput  = (_view.frameNumber % 2 == 0) ? _outputTexture : _scratchTexture;
 	
 	[argumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:TAAKernelUniformsIndex];
-	[argumentTable setTexture:_rayTracingOutputTexture.gpuResourceID atIndex:TAAKernelInputTextureIndex];
+	[argumentTable setTexture:_inputTexture.gpuResourceID atIndex:TAAKernelInputTextureIndex];
 	[argumentTable setTexture:_initialRender.motionTexture.gpuResourceID atIndex:TAAKernelMotionTextureIndex];
 	[argumentTable setTexture:previousOutput.gpuResourceID atIndex:TAAKernelPreviousOutputTextureIndex];
 	[argumentTable setTexture:currentOutput.gpuResourceID atIndex:TAAKernelOutputTextureIndex];
@@ -233,7 +233,7 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 	id<MTLCommandBuffer> mtl3buffer = [mtl3queue commandBuffer];
 	mtl3buffer.label = [NSString stringWithFormat:@"Frame %llu (denoise)", _view.frameNumber];
 	
-	temporalScaler.colorTexture = _rayTracingOutputTexture;
+	temporalScaler.colorTexture = _inputTexture;
 	temporalScaler.depthTexture = _initialRender.depthTexture;
 	temporalScaler.motionTexture = _initialRender.motionTexture;
 	temporalScaler.motionVectorScaleX = 1.0;
@@ -251,7 +251,7 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 	id<MTLCommandBuffer> mtl3buffer = [mtl3queue commandBuffer];
 	mtl3buffer.label = [NSString stringWithFormat:@"Frame %llu (denoise)", _view.frameNumber];
 	
-	temporalDenoisedScaler.colorTexture = _rayTracingOutputTexture;
+	temporalDenoisedScaler.colorTexture = _inputTexture;
 	temporalDenoisedScaler.diffuseAlbedoTexture = _initialRender.diffuseAlbedoTexture;
 	temporalDenoisedScaler.specularAlbedoTexture = _initialRender.specularAlbedoTexture;
 	temporalDenoisedScaler.roughnessTexture = _initialRender.roughnessTexture;

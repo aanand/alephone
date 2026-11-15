@@ -165,7 +165,7 @@ API_AVAILABLE(macos(26.0))
 	postProcessor.pipeline = pipeline;
 	postProcessor.view = _view;
 	postProcessor.initialRender = initialRender;
-	postProcessor.rayTracingOutputTexture = diffusePass.outputTexture;
+	postProcessor.inputTexture = diffusePass.outputTexture;
 	postProcessor.uniformsBuffer = uniformsBuffer;
 	
 	if (![postProcessor compile]) {
