@@ -102,20 +102,12 @@ void Metal_PresentFrame() {
 	[renderer presentFrame];
 }
 
-void Metal_SetHUDSurface(SDL_Surface *surface) {
-	[renderer setHUDSurface:surface];
+void Metal_BlitHUDFromSurface(SDL_Surface *surface) {
+	[renderer blitHUDFromSurface:surface];
 }
 
-void Metal_BlitHUD() {
-	[renderer blitHUD];
-}
-
-void Metal_SetTermSurface(SDL_Surface *surface) {
-	[renderer setTerminalSurface:surface];
-}
-
-extern void Metal_RenderTerminal() {
-	[renderer renderTerminal];
+void Metal_RenderTerminalFromSurface(SDL_Surface *surface) {
+	[renderer renderTerminalFromSurface:surface];
 }
 
 // Copied from RenderRasterize_Shader.cpp

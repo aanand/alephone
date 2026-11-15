@@ -372,24 +372,24 @@ API_AVAILABLE(macos(26.0))
 	[pipeline.commandQueue signalDrawable:metalDrawable];
 }
 
--(void)setHUDSurface:(SDL_Surface *)surface {
-	hudSurface = surface;
-	[finalRender setHUDTexture:[self textureFromSurface:surface]];
-}
+-(void)blitHUDFromSurface:(SDL_Surface *)surface {
+	if (hudSurface != surface) {
+		hudSurface = surface;
+		[finalRender setHUDTexture:[self textureFromSurface:surface]];
+	}
 
--(void)blitHUD {
 	[finalRender.HUDTexture replaceRegion:MTLRegionMake2D(0, 0, hudSurface->w, hudSurface->h)
 							  mipmapLevel:0
 								withBytes:hudSurface->pixels
 							  bytesPerRow:hudSurface->pitch];
 }
 
--(void)setTerminalSurface:(SDL_Surface *)surface {
-	termSurface = surface;
-	[terminal setTexture:[self textureFromSurface:surface]];
-}
+-(void)renderTerminalFromSurface:(SDL_Surface *)surface {
+	if (termSurface != surface) {
+		termSurface = surface;
+		[terminal setTexture:[self textureFromSurface:surface]];
+	}
 
--(void)renderTerminal {
 	[terminal.texture replaceRegion:MTLRegionMake2D(0, 0, termSurface->w, termSurface->h)
 						mipmapLevel:0
 						  withBytes:termSurface->pixels

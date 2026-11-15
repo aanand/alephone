@@ -18,11 +18,8 @@
 extern bool Metal_InitializeForWindow(SDL_Window* window, int width, int height);
 extern void Metal_StartRun();
 
-extern void Metal_SetHUDSurface(SDL_Surface *surface);
-extern void Metal_BlitHUD();
-
-extern void Metal_SetTermSurface(SDL_Surface *surface);
-extern void Metal_RenderTerminal();
+extern void Metal_BlitHUDFromSurface(SDL_Surface *surface);
+extern void Metal_RenderTerminalFromSurface(SDL_Surface *surface);
 
 extern void Metal_PresentFrame();
 
