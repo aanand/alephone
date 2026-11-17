@@ -62,6 +62,22 @@
 	return state;
 }
 
+- (id<MTLFunction>) intersectionFunctionWithName:(NSString *)functionName {
+	NSError *error;
+
+	MTLIntersectionFunctionDescriptor *intersectionFuncDesc = [MTLIntersectionFunctionDescriptor new];
+	intersectionFuncDesc.name = functionName;
+	
+	id<MTLFunction> intersectionFunction = [_defaultLibrary newIntersectionFunctionWithDescriptor:intersectionFuncDesc
+																							error:&error];
+	
+	if (error) {
+		NSLog(@"%@", error);
+	}
+	
+	return intersectionFunction;
+}
+
 - (id<MTLComputePipelineState>) computePipelineWithFunctionName:(NSString*)functionName label:(NSString *)label {
 	NSError *error;
 	id<MTLFunction> function = [_defaultLibrary newFunctionWithName:functionName];
@@ -79,6 +95,59 @@
 	}
 	
 	return state;
+}
+
+- (id<MTLComputePipelineState>) computePipelineWithFunction:(id<MTLFunction>)function
+									   intersectionFunction:(id<MTLFunction>)intersectionFunction
+													  label:(NSString *)label
+{
+	NSError *error;
+
+	MTLLinkedFunctions *linkedFunctions = [MTLLinkedFunctions new];
+	linkedFunctions.functions = @[ intersectionFunction ];
+
+	MTLComputePipelineDescriptor *pipelineDesc = [MTLComputePipelineDescriptor new];
+	pipelineDesc.computeFunction = function;
+	pipelineDesc.linkedFunctions = linkedFunctions;
+	pipelineDesc.maxCallStackDepth = 4;
+	pipelineDesc.label = label;
+	
+	id<MTLComputePipelineState> pipelineState = [_device newComputePipelineStateWithDescriptor:pipelineDesc
+																					   options:MTLPipelineOptionNone
+																					reflection:nil
+																						 error:&error];
+	
+	if (!pipelineState) {
+		NSLog(@"%@", error);
+		return nil;
+	}
+
+	return pipelineState;
+}
+
+- (id<MTLIntersectionFunctionTable>) intersectionFunctionTableForPipelineState:(id<MTLComputePipelineState>)pipelineState
+														  intersectionFunction:(id<MTLFunction>)intersectionFunction
+																		 label:(NSString*)label
+{
+	MTLIntersectionFunctionTableDescriptor *intersectionFuncTableDesc = [MTLIntersectionFunctionTableDescriptor intersectionFunctionTableDescriptor];
+	intersectionFuncTableDesc.functionCount = 1;
+	
+	id<MTLIntersectionFunctionTable> intersectionFunctionTable = [pipelineState newIntersectionFunctionTableWithDescriptor:intersectionFuncTableDesc];
+	if (!intersectionFunctionTable) {
+		NSLog(@"Failed to create intersection function table");
+		return nil;
+	}
+	intersectionFunctionTable.label = label;
+
+	id<MTLFunctionHandle> intersectionFunctionHandle = [pipelineState functionHandleWithFunction:intersectionFunction];
+	if (!intersectionFunctionHandle) {
+		NSLog(@"Failed to get function handle");
+		return nil;
+	}
+	
+	[intersectionFunctionTable setFunction:intersectionFunctionHandle atIndex:0];
+
+	return intersectionFunctionTable;
 }
 
 -(id<MTL4ComputeCommandEncoder>) createComputeCommandEncoderForPipeline:(id<MTLComputePipelineState>)pipelineState
@@ -123,6 +192,44 @@
 
 	signalValue = nextSignalValue;
 	isRunning = false;
+}
+
+-(MetalArgumentPair*)argumentPairWithFunction:(id<MTLFunction>)function bufferIndex:(NSUInteger)bufferIndex label:(NSString *)label residencySet:(id<MTLResidencySet>)residencySet {
+	return [[MetalArgumentPair alloc] initWithPipeline:self function:function bufferIndex:bufferIndex label:label residencySet:residencySet];
+}
+
+@end
+
+@implementation MetalArgumentPair
+{
+	id<MTLResidencySet> _residencySet;
+}
+
+-(instancetype)initWithPipeline:(MetalPipeline *)pipeline
+					   function:(id<MTLFunction>)function
+					bufferIndex:(NSUInteger)bufferIndex
+						  label:(NSString *)label
+				   residencySet:(id<MTLResidencySet>)residencySet
+{
+	if (self = [super init]) {
+		_argumentEncoder = [function newArgumentEncoderWithBufferIndex:bufferIndex];
+		_argumentEncoder.label = [NSString stringWithFormat:@"%@.argumentEncoder", label];
+		
+		_argumentBuffer = [pipeline.device newBufferWithLength:_argumentEncoder.encodedLength options:MTLResourceStorageModeShared];
+		_argumentBuffer.label = [NSString stringWithFormat:@"%@.argumentBuffer", label];
+		
+		[_argumentEncoder setArgumentBuffer:_argumentBuffer offset:0];
+		
+		_residencySet = residencySet;
+		[_residencySet addAllocation:_argumentBuffer];
+	}
+	return self;
+}
+
+-(void)dealloc {
+	if (_residencySet) {
+		[_residencySet removeAllocation:_argumentBuffer];
+	}
 }
 
 @end

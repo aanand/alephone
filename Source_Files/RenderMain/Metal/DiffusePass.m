@@ -14,11 +14,8 @@
 	id<MTL4ArgumentTable> argumentTable;
 	id<MTLIntersectionFunctionTable> intersectionFunctionTable;
 
-	id<MTLArgumentEncoder> albedoTextureArgumentEncoder;
-	id<MTLArgumentEncoder> emissionMapArgumentEncoder;
-
-	id<MTLBuffer> albedoTextureArgumentBuffer;
-	id<MTLBuffer> emissionMapArgumentBuffer;
+	MetalArgumentPair *albedoTextures;
+	MetalArgumentPair *emissionMaps;
 
 	id<MTLBuffer> reservoirBufferA;
 	id<MTLBuffer> reservoirBufferB;
@@ -98,49 +95,25 @@
 	NSError *error;
 	id<MTLFunction> function = [_pipeline.defaultLibrary newFunctionWithName:@"reSTIR"];
 	
-	emissionMapArgumentEncoder = [function newArgumentEncoderWithBufferIndex:DiffuseKernelEmissionMapsIndex];
-	emissionMapArgumentEncoder.label = @"[DiffusePass] emissionMapArgumentEncoder";
-	emissionMapArgumentBuffer = [_pipeline.device newBufferWithLength:emissionMapArgumentEncoder.encodedLength
-														   options:MTLResourceStorageModeShared];
-	emissionMapArgumentBuffer.label = @"[DiffusePass] emissionMapArgumentBuffer";
-	[emissionMapArgumentEncoder setArgumentBuffer:emissionMapArgumentBuffer offset:0];
-	[_residencySet addAllocation:emissionMapArgumentBuffer];
+	emissionMaps = [_pipeline argumentPairWithFunction:function
+										   bufferIndex:DiffuseKernelEmissionMapsIndex
+												 label:@"DiffusePass.emissionMaps"
+										  residencySet:_residencySet];
 
-	MTLIntersectionFunctionDescriptor *intersectionFuncDesc = [MTLIntersectionFunctionDescriptor new];
-	intersectionFuncDesc.name = @"alphaTestIntersection";
-	
-	id<MTLFunction> intersectionFunction = [_pipeline.defaultLibrary newIntersectionFunctionWithDescriptor:intersectionFuncDesc
-																					error:&error];
-	
-	if (error) {
-		NSLog(@"%@", error);
+	id<MTLFunction> intersectionFunction = [_pipeline intersectionFunctionWithName:@"alphaTestIntersection"];
+	if (!intersectionFunction) {
 		return false;
 	}
-	
-	albedoTextureArgumentEncoder = [intersectionFunction newArgumentEncoderWithBufferIndex:AlphaTestAlbedoTexturesIndex];
-	albedoTextureArgumentEncoder.label = @"[DiffusePass] albedoTextureArgumentEncoder";
-	albedoTextureArgumentBuffer = [_pipeline.device newBufferWithLength:albedoTextureArgumentEncoder.encodedLength
-															   options:MTLResourceStorageModeShared];
-	albedoTextureArgumentBuffer.label = @"[DiffusePass] albedoTextureArgumentBuffer";
-	[albedoTextureArgumentEncoder setArgumentBuffer:albedoTextureArgumentBuffer offset:0];
-	[_residencySet addAllocation:albedoTextureArgumentBuffer];
 
-	MTLLinkedFunctions *linkedFunctions = [MTLLinkedFunctions new];
-	linkedFunctions.functions = @[ intersectionFunction ];
+	albedoTextures = [_pipeline argumentPairWithFunction:intersectionFunction
+											 bufferIndex:AlphaTestAlbedoTexturesIndex
+												   label:@"DiffusePass.AlphaTest.albedoTextures"
+											residencySet:_residencySet];
 
-	MTLComputePipelineDescriptor *pipelineDesc = [MTLComputePipelineDescriptor new];
-	pipelineDesc.computeFunction = function;
-	pipelineDesc.linkedFunctions = linkedFunctions;
-	pipelineDesc.maxCallStackDepth = 4;
-	pipelineDesc.label = @"DiffusePass";
-
-	pipelineState = [_pipeline.device newComputePipelineStateWithDescriptor:pipelineDesc
-																	options:MTLPipelineOptionNone
-																 reflection:nil
-																	  error:&error];
-	
-	if (error) {
-		NSLog(@"%@", error);
+	pipelineState = [_pipeline computePipelineWithFunction:function
+									  intersectionFunction:intersectionFunction
+													 label:@"DiffusePass"];
+	if (!pipelineState) {
 		return false;
 	}
 
@@ -155,24 +128,10 @@
 		return false;
 	}
 	
-	MTLIntersectionFunctionTableDescriptor *intersectionFuncTableDesc = [MTLIntersectionFunctionTableDescriptor intersectionFunctionTableDescriptor];
-	intersectionFuncTableDesc.functionCount = 1;
-	
-	intersectionFunctionTable = [pipelineState newIntersectionFunctionTableWithDescriptor:intersectionFuncTableDesc];
-	if (!intersectionFunctionTable) {
-		NSLog(@"Failed to create intersection function table");
-		return nil;
-	}
-	intersectionFunctionTable.label = @"[DiffusePass] intersectionFunctionTable";
+	intersectionFunctionTable = [_pipeline intersectionFunctionTableForPipelineState:pipelineState
+																intersectionFunction:intersectionFunction
+																			   label:@"DiffusePass.intersectionFunctionTable"];
 	[_residencySet addAllocation:intersectionFunctionTable];
-
-	id<MTLFunctionHandle> intersectionFunctionHandle = [pipelineState functionHandleWithFunction:intersectionFunction];
-	if (!intersectionFunctionHandle) {
-		NSLog(@"Failed to get function handle");
-		return nil;
-	}
-	
-	[intersectionFunctionTable setFunction:intersectionFunctionHandle atIndex:0];
 	
 	return true;
 }
@@ -185,16 +144,13 @@
 }
 
 - (void) populateTextureArgumentBuffers {
-	[albedoTextureArgumentEncoder setArgumentBuffer:albedoTextureArgumentBuffer offset:0];
-	[emissionMapArgumentEncoder setArgumentBuffer:emissionMapArgumentBuffer offset:0];
-
 	for (NSUInteger i = 0; i < _textureManager.textureIDs.count; i++) {
 		NSString *textureID = _textureManager.textureIDs[i];
 		id<MTLTexture> albedoTexture = _textureManager.albedoTextures[textureID];
 		id<MTLTexture> emissionMap = _textureManager.emissionMaps[textureID];
 
-		[albedoTextureArgumentEncoder setTexture:albedoTexture atIndex:i];
-		[emissionMapArgumentEncoder setTexture:emissionMap atIndex:i];
+		[albedoTextures.argumentEncoder setTexture:albedoTexture atIndex:i];
+		[emissionMaps.argumentEncoder setTexture:emissionMap atIndex:i];
 
 		[_residencySet addAllocation:albedoTexture];
 		[_residencySet addAllocation:emissionMap];
@@ -221,12 +177,12 @@
 	[argumentTable setResource:_geometryManager.topLevelIAS.gpuResourceID atBufferIndex:DiffuseKernelAccelerationStructureIndex];
 	
 	[intersectionFunctionTable setBuffer:_geometryManager.perInstanceDataBuffer offset:0 atIndex:AlphaTestPerInstanceDataIndex];
-	[intersectionFunctionTable setBuffer:albedoTextureArgumentBuffer offset:0 atIndex:AlphaTestAlbedoTexturesIndex];
+	[intersectionFunctionTable setBuffer:albedoTextures.argumentBuffer offset:0 atIndex:AlphaTestAlbedoTexturesIndex];
 	[argumentTable setResource:intersectionFunctionTable.gpuResourceID atBufferIndex:DiffuseKernelIntersectionFunctionTableIndex];
 
 	[argumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:DiffuseKernelUniformsIndex];
 	[argumentTable setAddress:_geometryManager.perInstanceDataBuffer.gpuAddress atIndex:DiffuseKernelPerInstanceDataIndex];
-	[argumentTable setAddress:emissionMapArgumentBuffer.gpuAddress atIndex:DiffuseKernelEmissionMapsIndex];
+	[argumentTable setAddress:emissionMaps.argumentBuffer.gpuAddress atIndex:DiffuseKernelEmissionMapsIndex];
 	[argumentTable setAddress:lightSourcesBuffer.gpuAddress atIndex:DiffuseKernelLightSourcesIndex];
 
 	if (_view.frameNumber % 2 == 0) {
