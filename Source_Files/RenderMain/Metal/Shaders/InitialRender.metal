@@ -79,7 +79,9 @@ GBuffer castInitialRays(thread RayTracer &rayTracer,
 		float2 uv = getUV(initialHit, initialHitData);
 		sampler sam = getSampler(initialHitData);
 		
-		output.diffuseAlbedo = context.albedoTextures->textures[initialHitData->surface.textureIndex].sample(sam, uv).rgb;
+		float3 albedo = context.albedoTextures->textures[initialHitData->surface.textureIndex].sample(sam, uv).rgb;
+		output.diffuseAlbedo = albedo;
+		output.specularAlbedo = albedo;
 
 		float3 texelNormal = context.normalMaps->textures[initialHitData->surface.textureIndex].sample(sam, uv).xyz * 2.0 - 1.0;
 		float4 surfaceTangent = initialHitData->surface.tangent;
@@ -87,9 +89,11 @@ GBuffer castInitialRays(thread RayTracer &rayTracer,
 		output.normal = (length(surfaceTangent.xyz) > 0.0) ? projectNormal(texelNormal, surfaceNormal, surfaceTangent) : surfaceNormal;
 	}
 
+	float3 hitPoint = origin + direction * initialHit.distance;
+	float4 currentScreenPosition = transform(hitPoint, context.uniforms->camera);
+	output.depth = currentScreenPosition.z / currentScreenPosition.w;
+
 	{
-		float3 hitPoint = origin + direction * initialHit.distance;
-		float4 currentScreenPosition = transform(hitPoint, context.uniforms->camera);
 		float4 previousScreenPosition = transform(hitPoint, context.uniforms->previousCamera);
 		
 		float2 currentXY = currentScreenPosition.xy / currentScreenPosition.w;
