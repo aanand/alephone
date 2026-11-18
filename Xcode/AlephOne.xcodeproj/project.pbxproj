@@ -1943,7 +1943,6 @@
 				Shaders/LoadingScreen.metal,
 				Shaders/ReSTIR.metal,
 				Shaders/ScreenFillingQuad.metal,
-				Shaders/Specular.metal,
 				Shaders/TAA.metal,
 				Shaders/Terminal.metal,
 			);
@@ -1959,7 +1958,6 @@
 				Shaders/LoadingScreen.metal,
 				Shaders/ReSTIR.metal,
 				Shaders/ScreenFillingQuad.metal,
-				Shaders/Specular.metal,
 				Shaders/TAA.metal,
 				Shaders/Terminal.metal,
 			);
@@ -1975,7 +1973,6 @@
 				Shaders/LoadingScreen.metal,
 				Shaders/ReSTIR.metal,
 				Shaders/ScreenFillingQuad.metal,
-				Shaders/Specular.metal,
 				Shaders/TAA.metal,
 				Shaders/Terminal.metal,
 			);
@@ -1991,7 +1988,6 @@
 				Shaders/LoadingScreen.metal,
 				Shaders/ReSTIR.metal,
 				Shaders/ScreenFillingQuad.metal,
-				Shaders/Specular.metal,
 				Shaders/TAA.metal,
 				Shaders/Terminal.metal,
 			);
@@ -2007,7 +2003,6 @@
 				Shaders/LoadingScreen.metal,
 				Shaders/ReSTIR.metal,
 				Shaders/ScreenFillingQuad.metal,
-				Shaders/Specular.metal,
 				Shaders/TAA.metal,
 				Shaders/Terminal.metal,
 			);
@@ -2023,7 +2018,6 @@
 				Shaders/LoadingScreen.metal,
 				Shaders/ReSTIR.metal,
 				Shaders/ScreenFillingQuad.metal,
-				Shaders/Specular.metal,
 				Shaders/TAA.metal,
 				Shaders/Terminal.metal,
 			);
@@ -2039,7 +2033,6 @@
 				Shaders/LoadingScreen.metal,
 				Shaders/ReSTIR.metal,
 				Shaders/ScreenFillingQuad.metal,
-				Shaders/Specular.metal,
 				Shaders/TAA.metal,
 				Shaders/Terminal.metal,
 			);
@@ -2055,7 +2048,6 @@
 				Shaders/LoadingScreen.metal,
 				Shaders/ReSTIR.metal,
 				Shaders/ScreenFillingQuad.metal,
-				Shaders/Specular.metal,
 				Shaders/TAA.metal,
 				Shaders/Terminal.metal,
 			);
@@ -2071,7 +2063,6 @@
 				Shaders/LoadingScreen.metal,
 				Shaders/ReSTIR.metal,
 				Shaders/ScreenFillingQuad.metal,
-				Shaders/Specular.metal,
 				Shaders/TAA.metal,
 				Shaders/Terminal.metal,
 			);

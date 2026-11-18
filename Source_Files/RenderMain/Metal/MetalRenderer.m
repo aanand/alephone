@@ -23,7 +23,6 @@
 #include "TextureManager.h"
 #include "InitialRender.h"
 #include "DiffusePass.h"
-#include "SpecularPass.h"
 #include "PostProcessor.h"
 #include "FinalRender.h"
 #include "LoadingScreen.h"
@@ -61,7 +60,6 @@ API_AVAILABLE(macos(26.0))
 
 	InitialRender *initialRender;
 	DiffusePass *diffusePass;
-	SpecularPass *specularPass;
 	PostProcessor *postProcessor;
 	FinalRender *finalRender;
 	LoadingScreen *loadingScreen;
@@ -70,7 +68,6 @@ API_AVAILABLE(macos(26.0))
 	id<MTLFence> dynamicASBuildFence;
 	id<MTLFence> initialPassFence;
 	id<MTLFence> diffusePassFence;
-	id<MTLFence> specularPassFence;
 	id<MTLFence> postProcessingPassFence;
 	
 	// Constants shared across all pipelines
@@ -106,13 +103,11 @@ API_AVAILABLE(macos(26.0))
 	dynamicASBuildFence = [pipeline.device newFence];
 	initialPassFence = [pipeline.device newFence];
 	diffusePassFence = [pipeline.device newFence];
-	specularPassFence = [pipeline.device newFence];
 	postProcessingPassFence = [pipeline.device newFence];
 	
 	dynamicASBuildFence.label = @"Dynamic AS build fence";
 	initialPassFence.label = @"Initial pass fence";
 	diffusePassFence.label = @"Diffuse pass fence";
-	specularPassFence.label = @"Specular pass fence";
 	postProcessingPassFence.label = @"Post-processing pass fence";
 	
 	textureManager = [[TextureManager alloc] init];
@@ -149,18 +144,6 @@ API_AVAILABLE(macos(26.0))
 		return nil;
 	}
 	
-	specularPass = [[SpecularPass alloc] init];
-	specularPass.pipeline = pipeline;
-	specularPass.view = _view;
-	specularPass.textureManager = textureManager;
-	specularPass.geometryManager = geometryManager;
-	specularPass.uniformsBuffer = uniformsBuffer;
-	specularPass.initialRender = initialRender;
-	
-	if (![specularPass compile]) {
-		return nil;
-	}
-
 	postProcessor = [[PostProcessor alloc] init];
 	postProcessor.pipeline = pipeline;
 	postProcessor.view = _view;
@@ -177,7 +160,6 @@ API_AVAILABLE(macos(26.0))
 	finalRender.view = _view;
 	finalRender.postProcessingType = POST_PROCESSING_TYPE;
 	finalRender.diffuseAlbedoTexture = initialRender.diffuseAlbedoTexture;
-	finalRender.specularPassOutputTexture = specularPass.outputTexture;
 	finalRender.rayTracingOutputTexture = diffusePass.outputTexture;
 	finalRender.postProcessingScratchTexture = postProcessor.scratchTexture;
 	finalRender.postProcessingOutputTexture = postProcessor.outputTexture;
@@ -241,7 +223,6 @@ API_AVAILABLE(macos(26.0))
 	lightSourcesBuffer.label = @"lightSourcesBuffer";
 	
 	[diffusePass setLightSourcesBuffer:lightSourcesBuffer];
-	[specularPass setLightSourcesBuffer:lightSourcesBuffer];
 }
 
 - (void)updateLightSourceIntensities:(float *)intensities {
@@ -344,10 +325,6 @@ API_AVAILABLE(macos(26.0))
 	diffusePass.fencesToUpdate = @[diffusePassFence];
 	[diffusePass encode];
 	
-	specularPass.fencesToAwait = setupFences;
-	specularPass.fencesToUpdate = @[specularPassFence];
-	[specularPass encode];
-
 	if (POST_PROCESSING_TYPE == TemporalUpscale || POST_PROCESSING_TYPE == TemporalDenoisedUpscale) {
 		[pipeline end];
 		
@@ -361,7 +338,7 @@ API_AVAILABLE(macos(26.0))
 
 		finalRender.fencesToAwait = @[];
 	} else {
-		finalRender.fencesToAwait = @[diffusePassFence, specularPassFence];
+		finalRender.fencesToAwait = @[diffusePassFence];
 	}
 
 	[finalRender encodeToOutputTexture:metalDrawable.texture];

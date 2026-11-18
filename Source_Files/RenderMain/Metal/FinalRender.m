@@ -55,7 +55,6 @@
 
 	[_residencySet addAllocation:_diffuseAlbedoTexture];
 	[_residencySet addAllocation:_rayTracingOutputTexture];
-	[_residencySet addAllocation:_specularPassOutputTexture];
 	[_residencySet addAllocation:_postProcessingScratchTexture];
 	[_residencySet addAllocation:_postProcessingOutputTexture];
 
@@ -100,7 +99,6 @@
 	[fragmentArgumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:FinalRenderFragmentShaderUniformsIndex];
 	[fragmentArgumentTable setTexture:_diffuseAlbedoTexture.gpuResourceID atIndex:FinalRenderFragmentShaderAlbedoTextureIndex];
 	[fragmentArgumentTable setTexture:processedOutput.gpuResourceID atIndex:FinalRenderFragmentShaderRayTracingTextureIndex];
-	[fragmentArgumentTable setTexture:_specularPassOutputTexture.gpuResourceID atIndex:FinalRenderFragmentShaderSpecularPassTextureIndex];
 	[fragmentArgumentTable setTexture:hudTexture.gpuResourceID atIndex:FinalRenderFragmentShaderHUDTextureIndex];
 	[encoder setArgumentTable:fragmentArgumentTable atStages:MTLRenderStageFragment];
 	[encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];

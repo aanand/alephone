@@ -130,6 +130,35 @@ float3 getEmission(RayTracingResult intersection,
 					   context.lightSources);
 }
 
+float getSpecularContribution(float3 direction, float3 normal, Material material) {
+	float f0 = material.f0;
+	float LdotH = clamp(dot(direction, -normal), 0.0, 1.0);
+	float schlick = f0 + (1.0 - f0) * pow(1.0 - LdotH, 5.0);
+	return schlick * (1.0 - material.roughness);
+}
+
+float3 collectSpecularSample(float3 xV, float3 nV,
+							 float3 incomingDirection,
+							 const device RayTracingData *hitData,
+							 thread RayTracer &rayTracer,
+							 thread ReSTIRContext &context)
+{
+	float contribution = getSpecularContribution(incomingDirection, nV, hitData->surface.material);
+
+	if (contribution > 0.0) {
+		float3 outgoingDirection = reflect(incomingDirection, nV);
+		if (dot(outgoingDirection, hitData->surface.normal) > 0.0) {
+			RayTracingResult firstBounceResult = castRay(xV, outgoingDirection, rayTracer);
+			if (firstBounceResult.type != intersection_type::none) {
+				float3 color = getEmission(firstBounceResult, outgoingDirection, rayTracer, context);
+				return color * contribution;
+			}
+		}
+	}
+
+	return float3(0.0);
+}
+
 // Expects xV, nV and random to be set.
 // Sets xS, nS and Lo.
 bool collectDiffuseSample(thread Sample &sample, thread RayTracer &rayTracer, thread ReSTIRContext &context)
@@ -381,8 +410,11 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 	float3 xV = origin + (direction * initialRayResult.distance);
 	float3 nV = context.normalBuffer->read(context.tid).xyz * 2.0 - 1.0;
 
+	float3 specularComponent = collectSpecularSample(xV, nV, direction, initialHitData, rayTracer, context);
+
 	if (initialHitData->surface.material.isRefractive) {
-		return collectRefractedSample(xV, nV, direction, initialRayResult, initialHitData, rayTracer, context, seed);
+		float3 refractedComponent = collectRefractedSample(xV, nV, direction, initialRayResult, initialHitData, rayTracer, context, seed);
+		return specularComponent + refractedComponent;
 	}
 	
 	float3 playerLightEmission = samplePlayerLightEmission(xV, nV, rayTracer, context);
@@ -390,7 +422,7 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 	float3 albedo = context.uniforms->fullPathTracing ? context.albedoBuffer->read(context.tid).rgb : 1.0;
 	float3 diffuseComponent = diffuseReSTIR(xV, nV, albedo, rayTracer, context, seed);
 
-	float3 result = directEmission + (playerLightEmission * albedo) + diffuseComponent;
+	float3 result = directEmission + specularComponent + (playerLightEmission * albedo) + diffuseComponent;
 
 	// Apply absorption to the final result if we're underwater.
 	// This is inaccurate - it doesn't count for absorption in bounced light - but it's close enough.
