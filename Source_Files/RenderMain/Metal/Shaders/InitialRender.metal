@@ -9,19 +9,9 @@
 using namespace metal;
 
 #include "ShaderTypes.h"
+#include "RayTracer.h"
 #include "Utils.h"
 
-
-struct RasterizerData {
-	float4 position [[position]];
-	float4 previousPosition;
-	float3 surfaceNormal;
-	float4 surfaceTangent;
-	uint16_t textureIndex;
-	float2 textureCoordinate;
-	bool isLandscape [[flat]];
-	bool isSubstituteTexture [[flat]];
-};
 
 // Reorient a world-space position to view-space.
 // At pitch=0 and yaw=0, world +X is depth, world +Y is left (or... right? check this), and world +Z is up.
@@ -30,50 +20,13 @@ float3 fromWorldSpace(float3 worldPosition) {
 	return float3(worldPosition.y, worldPosition.z, worldPosition.x) / 1024.0;
 }
 
-float3 fromWorldSpace(int3 worldPosition) {
-	return fromWorldSpace(float3(worldPosition));
-}
-
-float4 transform(int3 worldPosition, Camera camera) {
-	float4 result = float4(fromWorldSpace(worldPosition - camera.origin), 1.0);
+float4 transform(float3 worldPosition, Camera camera) {
+	float4 result = float4(fromWorldSpace(worldPosition - float3(camera.origin)), 1.0);
 	result = camera.yawMat * result;
 	result = camera.pitchMat * result;
 	result = camera.perspectiveMat * result;
 	return result;
 }
-
-vertex RasterizerData
-initialRenderVertexShader(uint vertexID [[vertex_id]],
-						  constant WorldVertex *vertexData [[buffer(InitialRenderVertexShaderVertexDataIndex)]],
-						  constant Uniforms &uniforms [[buffer(InitialRenderVertexShaderUniformsIndex)]])
-{
-	RasterizerData out;
-	
-	WorldVertex v = vertexData[vertexID];
-
-	float4 position = transform(v.position, uniforms.camera);
-	float4 previousPosition = transform(v.position, uniforms.previousCamera);
-	
-	out.position = position;
-	out.previousPosition = previousPosition;
-	out.surfaceNormal = v.surface.normal;
-	out.surfaceTangent = v.surface.tangent;
-	out.textureIndex = v.surface.textureIndex;
-	out.textureCoordinate = v.textureCoordinate;
-	out.isLandscape = v.surface.material.isLandscape;
-	out.isSubstituteTexture = v.surface.material.isSubstituteTexture;
-	
-	return out;
-}
-
-struct GBuffer {
-	float4 diffuseAlbedo [[ color(InitialRenderAttachmentDiffuseAlbedo) ]];
-	float4 specularAlbedo [[ color(InitialRenderAttachmentSpecularAlbedo) ]];
-	float roughness [[ color(InitialRenderAttachmentRoughness) ]];
-	float depth [[ color(InitialRenderAttachmentDepth) ]];
-	float4 normal [[ color(InitialRenderAttachmentNormal) ]];
-	float2 motion [[ color(InitialRenderAttachmentMotion) ]];
-};
 
 float3 projectNormal(float3 texelNormal, float3 surfaceNormal, float4 surfaceTangent) {
 	float3 T = normalize(surfaceTangent.xyz);
@@ -83,40 +36,111 @@ float3 projectNormal(float3 texelNormal, float3 surfaceNormal, float4 surfaceTan
 	return normalize(TBN * texelNormal);
 }
 
-fragment GBuffer
-initialRenderFragmentShader(RasterizerData in [[stage_in]],
-							constant Uniforms &uniforms [[ buffer(InitialRenderFragmentShaderUniformsIndex) ]],
-							constant TextureArgs &textures [[ buffer(InitialRenderFragmentShaderAlbedoTexturesIndex) ]],
-							constant TextureArgs &normalMaps [[ buffer(InitialRenderFragmentShaderNormalMapsIndex) ]])
+struct InitialRenderContext {
+	constant Uniforms *uniforms;
+	constant TextureArgs *albedoTextures;
+	constant TextureArgs *normalMaps;
+};
+
+struct GBuffer {
+	float3 diffuseAlbedo;
+	float3 specularAlbedo;
+	float roughness;
+	float depth;
+	float3 normal;
+	float2 motion;
+};
+
+GBuffer castInitialRays(thread RayTracer &rayTracer,
+						thread InitialRenderContext &context,
+						float3 origin,
+						float3 direction)
 {
-	texture2d<float> colorTexture = textures.textures[in.textureIndex];
-	texture2d<float> normalMap = normalMaps.textures[in.textureIndex];
-	sampler sam = getSampler(in.isSubstituteTexture);
-
-	float4 colorSample = colorTexture.sample(sam, in.textureCoordinate);
-	if (colorSample.a < 0.5) {
-		discard_fragment();
-	}
-	if (in.isLandscape) {
-		// Landscape textures aren't loaded in right now, so colorSample comes out as magenta - override it to white
-		colorSample = float4(1.0);
-	}
-
-	float3 texelNormal = normalMap.sample(sam, in.textureCoordinate).xyz * 2.0 - 1.0;
-	float3 normal = (length(in.surfaceTangent.xyz) > 0.0) ? projectNormal(texelNormal, in.surfaceNormal, in.surfaceTangent) : in.surfaceNormal;
-
-	float2 currentXY = in.position.xy / float2(uniforms.resolution) * 2.0 - 1.0;
-	float2 previousXY = in.previousPosition.xy / in.previousPosition.w;
-	previousXY.y = -previousXY.y;
-	
-	float2 motion = (previousXY - currentXY) * float2(uniforms.resolution) * 0.5;
-
-	return {
-		.diffuseAlbedo = colorSample,
-		.specularAlbedo = colorSample,
+	GBuffer output = {
+		.diffuseAlbedo = float3(1.0),
+		.specularAlbedo = float3(1.0),
 		.roughness = 1.0,
-		.depth = in.position.z,
-		.normal = float4(normal * 0.5 + 0.5, 1.0),
-		.motion = motion,
+		.depth = 1.0,
+		.normal = float3(0.0),
+		.motion = float2(0.0),
 	};
+	
+	RayTracingResult initialHit = castRay(origin, direction, rayTracer);
+	if (initialHit.type == intersection_type::none) {
+		return output;
+	}
+
+	const device RayTracingData *initialHitData = getData(initialHit, rayTracer);
+	if (initialHitData->surface.material.isLandscape) {
+		return output;
+	}
+	
+	if (initialHitData->surface.textureIndex > 0) {
+		float2 uv = getUV(initialHit, initialHitData);
+		sampler sam = getSampler(initialHitData);
+		
+		output.diffuseAlbedo = context.albedoTextures->textures[initialHitData->surface.textureIndex].sample(sam, uv).rgb;
+
+		float3 texelNormal = context.normalMaps->textures[initialHitData->surface.textureIndex].sample(sam, uv).xyz * 2.0 - 1.0;
+		float4 surfaceTangent = initialHitData->surface.tangent;
+		float3 surfaceNormal = initialHitData->surface.normal;
+		output.normal = (length(surfaceTangent.xyz) > 0.0) ? projectNormal(texelNormal, surfaceNormal, surfaceTangent) : surfaceNormal;
+	}
+
+	{
+		float3 hitPoint = origin + direction * initialHit.distance;
+		float4 currentScreenPosition = transform(hitPoint, context.uniforms->camera);
+		float4 previousScreenPosition = transform(hitPoint, context.uniforms->previousCamera);
+		
+		float2 currentXY = currentScreenPosition.xy / currentScreenPosition.w;
+		float2 previousXY = previousScreenPosition.xy / previousScreenPosition.w;
+		float2 motion = (previousXY - currentXY) * float2(context.uniforms->resolution) * float2(0.5, -0.5);
+		output.motion = motion;
+	}
+
+	return output;
+}
+
+kernel void
+initialRays(constant Uniforms                                     &uniforms                  [[ buffer(InitialKernelUniformsIndex)                  ]],
+			instance_acceleration_structure                        accelerationStructure     [[ buffer(InitialKernelAccelerationStructureIndex)     ]],
+			intersection_function_table<triangle_data, instancing> intersectionFunctionTable [[ buffer(InitialKernelIntersectionFunctionTableIndex) ]],
+			const device RayTracingData                           *perInstanceData           [[ buffer(InitialKernelPerInstanceDataIndex)           ]],
+			constant TextureArgs                                  &albedoTextures            [[ buffer(InitialKernelAlbedoTexturesIndex)            ]],
+			constant TextureArgs                                  &normalMaps                [[ buffer(InitialKernelNormalMapsIndex)                ]],
+			texture2d<float, access::write>                        diffuseAlbedoTexture      [[ texture(InitialKernelOutputDiffuseAlbedo)           ]],
+			texture2d<float, access::write>                        specularAlbedoTexture     [[ texture(InitialKernelOutputSpecularAlbedo)          ]],
+			texture2d<float, access::write>                        roughnessTexture          [[ texture(InitialKernelOutputRoughness)               ]],
+			texture2d<float, access::write>                        depthTexture              [[ texture(InitialKernelOutputDepth)                   ]],
+			texture2d<float, access::write>                        normalTexture             [[ texture(InitialKernelOutputNormal)                  ]],
+			texture2d<float, access::write>                        motionTexture             [[ texture(InitialKernelOutputMotion)                  ]],
+			uint2                                                  tid                       [[ thread_position_in_grid                             ]])
+{
+	float2 screenPosition = getScreenPosition(tid, uniforms);
+	float3x3 viewBasis = getViewBasis(uniforms);
+	float3 origin = float3(uniforms.camera.origin);
+	float3 direction = getRayDirection(screenPosition, viewBasis);
+
+	intersector<triangle_data, instancing> intersector;
+	RayTracer rayTracer{
+		.intersector = intersector,
+		.accelerationStructure = accelerationStructure,
+		.intersectionFunctionTable = intersectionFunctionTable,
+		.perInstanceData = perInstanceData,
+	};
+	
+	InitialRenderContext context{
+		.uniforms = &uniforms,
+		.albedoTextures = &albedoTextures,
+		.normalMaps = &normalMaps,
+	};
+	
+	GBuffer output = castInitialRays(rayTracer, context, origin, direction);
+
+	diffuseAlbedoTexture.write(float4(output.diffuseAlbedo, 1.0), tid);
+	specularAlbedoTexture.write(float4(output.specularAlbedo, 1.0), tid);
+	roughnessTexture.write(float4(output.roughness), tid);
+	depthTexture.write(float4(output.depth), tid);
+	normalTexture.write(float4(output.normal * 0.5 + 0.5, 1.0), tid);
+	motionTexture.write(float4(output.motion, 1.0, 1.0), tid);
 }

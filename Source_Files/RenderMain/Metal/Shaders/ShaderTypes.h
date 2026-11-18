@@ -20,25 +20,23 @@
 #define MAXIMUM_VERTICES_PER_POLYGON 8
 
 enum {
-	InitialRenderVertexShaderVertexDataIndex,
-	InitialRenderVertexShaderUniformsIndex,
-	InitialRenderVertexShader_NumBuffers,
+	InitialKernelUniformsIndex,
+	InitialKernelAccelerationStructureIndex,
+	InitialKernelIntersectionFunctionTableIndex,
+	InitialKernelPerInstanceDataIndex,
+	InitialKernelAlbedoTexturesIndex,
+	InitialKernelNormalMapsIndex,
+	InitialKernelVertexShader_NumBuffers,
 };
 
 enum {
-	InitialRenderFragmentShaderUniformsIndex,
-	InitialRenderFragmentShaderAlbedoTexturesIndex,
-	InitialRenderFragmentShaderNormalMapsIndex,
-	InitialRenderFragmentShader_NumBuffers,
-};
-
-enum {
-	InitialRenderAttachmentDiffuseAlbedo,
-	InitialRenderAttachmentSpecularAlbedo,
-	InitialRenderAttachmentRoughness,
-	InitialRenderAttachmentDepth,
-	InitialRenderAttachmentNormal,
-	InitialRenderAttachmentMotion,
+	InitialKernelOutputDiffuseAlbedo,
+	InitialKernelOutputSpecularAlbedo,
+	InitialKernelOutputRoughness,
+	InitialKernelOutputDepth,
+	InitialKernelOutputNormal,
+	InitialKernelOutputMotion,
+	InitialKernel_NumTextures,
 };
 
 enum {

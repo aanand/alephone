@@ -32,6 +32,20 @@ finalRenderFragmentShader(ScreenFillingQuadVertex in [[stage_in]],
 {
 	constexpr sampler sam(min_filter::nearest, mag_filter::nearest, mip_filter::none);
 	
+//	if (in.uv.x < 0.5) {
+//		if (in.uv.y < 0.5) {
+//			return albedoTex.sample(sam, in.uv * 2.0);
+//		} else {
+//			return rayTracingTex.sample(sam, (in.uv - float2(0.0, 0.5)) * 2.0);
+//		}
+//	} else {
+//		if (in.uv.y < 0.5) {
+//			return specularTex.sample(sam, (in.uv - float2(0.5, 0.0)) * 2.0);
+//		} else {
+//			return hudTex.sample(sam, (in.uv - float2(0.5, 0.5)) * 2.0);
+//		}
+//	}
+
 	float4 color;
 
 	if (uniforms.fullPathTracing) {

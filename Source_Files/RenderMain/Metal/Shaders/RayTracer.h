@@ -11,6 +11,7 @@ using namespace raytracing;
 
 #include "ShaderTypes.h"
 #include "Constants.h"
+#include "Utils.h"
 
 typedef intersector<triangle_data, instancing>::result_type RayTracingResult;
 

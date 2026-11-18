@@ -10,8 +10,7 @@
 #import <Metal/Metal.h>
 #import "MetalTypes.h"
 
-const NSString *vertexFunctionName = @"initialRenderVertexShader";
-const NSString *fragmentFunctionName = @"initialRenderFragmentShader";
+const NSString *kernelFunctionName = @"initialRays";
 
 @implementation InitialRender
 {
@@ -19,16 +18,13 @@ const NSString *fragmentFunctionName = @"initialRenderFragmentShader";
 	View *_view;
 	PostProcessingType _postProcessingType;
 
-	id<MTLRenderPipelineState> pipelineState;
-	id<MTL4ArgumentTable> vertexArgumentTable;
-	id<MTL4ArgumentTable> fragmentArgumentTable;
+	id<MTLComputePipelineState> pipelineState;
+	id<MTL4ArgumentTable> argumentTable;
+	id<MTLIntersectionFunctionTable> intersectionFunctionTable;
 
-	id<MTLArgumentEncoder> albedoTextureArgumentEncoder;
-	id<MTLArgumentEncoder> normalTextureArgumentEncoder;
-	id<MTLBuffer> albedoTextureArgumentBuffer;
-	id<MTLBuffer> normalTextureArgumentBuffer;
-
-	id<MTLDepthStencilState> depthStencilState;
+	MetalArgumentPair *albedoTextures;
+	MetalArgumentPair *albedoTexturesForIntersectionFunction;
+	MetalArgumentPair *normalMaps;
 }
 
 -(instancetype)initWithPipeline:(MetalPipeline *)pipeline {
@@ -54,22 +50,15 @@ const NSString *fragmentFunctionName = @"initialRenderFragmentShader";
 		return false;
 	}
 
-	pipelineState = [self compilePipelineState];
-	if (!pipelineState) {
+	if (![self compilePipelineState]) {
 		return false;
 	}
 	
-	if (![self setupArgumentTables]) {
-		return false;
-	}
-
 	NSAssert(_uniformsBuffer != nil, @"uniformsBuffer is not set");
 	[_residencySet addAllocation:_uniformsBuffer];
-	[_residencySet addAllocation:_geometryManager.rasterizerVertexBuffer];
+	[_residencySet addAllocation:_geometryManager.perInstanceDataBuffer];
 	[_residencySet commit];
 	
-	depthStencilState = [self setupDepthStencilState];
-
 	return true;
 }
 
@@ -96,29 +85,35 @@ const NSString *fragmentFunctionName = @"initialRenderFragmentShader";
 																					  height:_view.viewportSize.y
 																				   mipmapped:NO];
 	initial.storageMode = MTLStorageModePrivate;
-	initial.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
+	initial.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
 	_diffuseAlbedoTexture = [_pipeline.device newTextureWithDescriptor:initial];
 	_diffuseAlbedoTexture.label = @"Diffuse Albedo";
+	[_residencySet addAllocation:_diffuseAlbedoTexture];
 	
 	initial.pixelFormat = SpecularAlbedoPixelFormat;
 	_specularAlbedoTexture = [_pipeline.device newTextureWithDescriptor:initial];
 	_specularAlbedoTexture.label = @"Specular Albedo";
+	[_residencySet addAllocation:_specularAlbedoTexture];
 	
 	initial.pixelFormat = RoughnessPixelFormat;
 	_roughnessTexture = [_pipeline.device newTextureWithDescriptor:initial];
 	_roughnessTexture.label = @"Roughness";
+	[_residencySet addAllocation:_roughnessTexture];
 	
 	initial.pixelFormat = DepthPixelFormat;
 	_depthTexture = [_pipeline.device newTextureWithDescriptor:initial];
 	_depthTexture.label = @"Depth";
+	[_residencySet addAllocation:_depthTexture];
 	
 	initial.pixelFormat = NormalPixelFormat;
 	_normalTexture = [_pipeline.device newTextureWithDescriptor:initial];
 	_normalTexture.label = @"Normal";
+	[_residencySet addAllocation:_normalTexture];
 	
 	initial.pixelFormat = MotionPixelFormat;
 	_motionTexture = [_pipeline.device newTextureWithDescriptor:initial];
 	_motionTexture.label = @"Motion";
+	[_residencySet addAllocation:_motionTexture];
 	
 	NSMutableSet<id<MTLTexture>> *tmpTextures = [NSMutableSet setWithArray:@[
 		_diffuseAlbedoTexture,
@@ -136,222 +131,106 @@ const NSString *fragmentFunctionName = @"initialRenderFragmentShader";
 	
 	_textures = [NSSet setWithSet:tmpTextures];
 	
-	for (id<MTLTexture> texture in _textures) {
-		[_residencySet addAllocation:texture];
-	}
-	
 	return true;
 }
 
--(id<MTLRenderPipelineState>) compilePipelineState {
-	NSError *error;
-	id<MTL4Compiler> compiler = [_pipeline.device newCompilerWithDescriptor:[MTL4CompilerDescriptor new]
-															error:&error];
-
-	if (error) {
-		NSLog(@"%@", error);
-		return nil;
-	}
-
-	MTL4LibraryFunctionDescriptor *vertexFunction = [MTL4LibraryFunctionDescriptor new];
-	vertexFunction.library = _pipeline.defaultLibrary;
-	vertexFunction.name = [vertexFunctionName copy];
-	
-	MTL4LibraryFunctionDescriptor *fragmentFunction = [MTL4LibraryFunctionDescriptor new];
-	fragmentFunction.library = _pipeline.defaultLibrary;
-	fragmentFunction.name = [fragmentFunctionName copy];
-
-	MTL4RenderPipelineDescriptor *descriptor = [MTL4RenderPipelineDescriptor new];
-	descriptor.label = @"Initial Render";
-	descriptor.vertexFunctionDescriptor = vertexFunction;
-	descriptor.fragmentFunctionDescriptor = fragmentFunction;
-	
-	if ([_textures containsObject:_diffuseAlbedoTexture]) {
-		MTL4RenderPipelineColorAttachmentDescriptor *albedoAttachment = descriptor.colorAttachments[InitialRenderAttachmentDiffuseAlbedo];
-		albedoAttachment.pixelFormat = DiffuseAlbedoPixelFormat;
-		albedoAttachment.blendingState = MTL4BlendStateEnabled;
-		albedoAttachment.sourceAlphaBlendFactor = MTLBlendFactorSourceAlpha;
-		albedoAttachment.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
-		albedoAttachment.sourceRGBBlendFactor = MTLBlendFactorSourceAlpha;
-		albedoAttachment.destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
-	}
-	
-	if ([_textures containsObject:_depthTexture]) {
-		MTL4RenderPipelineColorAttachmentDescriptor *depthAttachment = descriptor.colorAttachments[InitialRenderAttachmentDepth];
-		depthAttachment.pixelFormat = DepthPixelFormat;
-	}
-	
-	if ([_textures containsObject:_normalTexture]) {
-		MTL4RenderPipelineColorAttachmentDescriptor *normalAttachment = descriptor.colorAttachments[InitialRenderAttachmentNormal];
-		normalAttachment.pixelFormat = NormalPixelFormat;
-	}
-	
-	if ([_textures containsObject:_specularAlbedoTexture]) {
-		MTL4RenderPipelineColorAttachmentDescriptor *specularAlbedoAttachment = descriptor.colorAttachments[InitialRenderAttachmentSpecularAlbedo];
-		specularAlbedoAttachment.pixelFormat = SpecularAlbedoPixelFormat;
-	}
-	
-	if ([_textures containsObject:_roughnessTexture]) {
-		MTL4RenderPipelineColorAttachmentDescriptor *roughnessAttachment = descriptor.colorAttachments[InitialRenderAttachmentRoughness];
-		roughnessAttachment.pixelFormat = RoughnessPixelFormat;
-	}
-	
-	if ([_textures containsObject:_motionTexture]) {
-		MTL4RenderPipelineColorAttachmentDescriptor *motionAttachment = descriptor.colorAttachments[InitialRenderAttachmentMotion];
-		motionAttachment.pixelFormat = MotionPixelFormat;
-	}
-
-	id<MTLRenderPipelineState> state = [compiler newRenderPipelineStateWithDescriptor:descriptor
-																  compilerTaskOptions:nil
-																				error:&error];
-	
-	if (error) {
-		NSLog(@"%@", error);
-	}
-	
-	return state;
-}
-
--(bool)setupArgumentTables {
+-(bool) compilePipelineState {
 	NSError *error;
 
-	MTL4ArgumentTableDescriptor *vertexArgumentTableDescriptor = [MTL4ArgumentTableDescriptor new];
-	vertexArgumentTableDescriptor.maxBufferBindCount = MAX(InitialRenderVertexShader_NumBuffers, FinalRenderVertexShader_NumBuffers);
-	vertexArgumentTableDescriptor.label = @"Vertex argument table";
-	vertexArgumentTable = [_pipeline.device newArgumentTableWithDescriptor:vertexArgumentTableDescriptor error:&error];
-	if (error) {
-		NSLog(@"%@", error);
+	id<MTLFunction> function = [_pipeline.defaultLibrary newFunctionWithName:[kernelFunctionName copy]];
+	
+	albedoTextures = [_pipeline argumentPairWithFunction:function
+											 bufferIndex:InitialKernelAlbedoTexturesIndex
+												   label:@"InitialRender.albedoTextures"
+											residencySet:_residencySet];
+	normalMaps = [_pipeline argumentPairWithFunction:function
+										 bufferIndex:InitialKernelNormalMapsIndex
+											   label:@"InitialRender.normalMaps"
+										residencySet:_residencySet];
+	
+	id<MTLFunction> intersectionFunction = [_pipeline intersectionFunctionWithName:@"alphaTestIntersection"];
+	if (!intersectionFunction) {
 		return false;
 	}
 	
-	MTL4ArgumentTableDescriptor *fragmentArgumentTableDescriptor = [MTL4ArgumentTableDescriptor new];
-	fragmentArgumentTableDescriptor.maxTextureBindCount = FinalRenderFragmentShader_NumTextures;
-	fragmentArgumentTableDescriptor.maxBufferBindCount = MAX(InitialRenderFragmentShader_NumBuffers, FinalRenderFragmentShader_NumBuffers);
-	fragmentArgumentTableDescriptor.label = @"Fragment argument table";
-	fragmentArgumentTable = [_pipeline.device newArgumentTableWithDescriptor:fragmentArgumentTableDescriptor error:&error];
-	if (error) {
+	albedoTexturesForIntersectionFunction = [_pipeline argumentPairWithFunction:intersectionFunction
+																	bufferIndex:AlphaTestAlbedoTexturesIndex
+																		  label:@"InitialRender.AlphaTest.albedoTextures"
+																   residencySet:_residencySet];
+	
+	pipelineState = [_pipeline computePipelineWithFunction:function
+									  intersectionFunction:intersectionFunction
+													 label:@"InitialRender"];
+	if (!pipelineState) {
+		return false;
+	}
+
+	MTL4ArgumentTableDescriptor *atDesc = [MTL4ArgumentTableDescriptor new];
+	atDesc.maxBufferBindCount = InitialKernelVertexShader_NumBuffers;
+	atDesc.maxTextureBindCount = InitialKernel_NumTextures;
+	atDesc.label = @"[InitialRender] argument table";
+	argumentTable = [_pipeline.device newArgumentTableWithDescriptor:atDesc error:&error];
+	if (!argumentTable) {
 		NSLog(@"%@", error);
 		return false;
 	}
-	
-	id<MTLFunction> fragmentFunction = [_pipeline.defaultLibrary newFunctionWithName:[fragmentFunctionName copy]];
 
-	albedoTextureArgumentEncoder = [fragmentFunction newArgumentEncoderWithBufferIndex:InitialRenderFragmentShaderAlbedoTexturesIndex];
-	albedoTextureArgumentEncoder.label = @"[InitialRender] albedoTextureArgumentEncoder";
-	albedoTextureArgumentBuffer = [_pipeline.device newBufferWithLength:albedoTextureArgumentEncoder.encodedLength
-																options:MTLResourceStorageModeShared];
-	[albedoTextureArgumentEncoder setArgumentBuffer:albedoTextureArgumentBuffer offset:0];
-	[_residencySet addAllocation:albedoTextureArgumentBuffer];
-
-	normalTextureArgumentEncoder = [fragmentFunction newArgumentEncoderWithBufferIndex:InitialRenderFragmentShaderNormalMapsIndex];
-	normalTextureArgumentEncoder.label = @"[InitialRender] normalTextureArgumentEncoder";
-	normalTextureArgumentBuffer = [_pipeline.device newBufferWithLength:normalTextureArgumentEncoder.encodedLength
-																options:MTLResourceStorageModeShared];
-	[normalTextureArgumentEncoder setArgumentBuffer:normalTextureArgumentBuffer offset:0];
-	[_residencySet addAllocation:normalTextureArgumentBuffer];
+	intersectionFunctionTable = [_pipeline intersectionFunctionTableForPipelineState:pipelineState
+																intersectionFunction:intersectionFunction
+																			   label:@"InitialRender.intersectionFunctionTable"];
+	[_residencySet addAllocation:intersectionFunctionTable];
 
 	return true;
-}
-
-- (id<MTLDepthStencilState>) setupDepthStencilState {
-	MTLDepthStencilDescriptor *depthDescriptor = [MTLDepthStencilDescriptor new];
-	depthDescriptor.depthCompareFunction = MTLCompareFunctionLessEqual;
-	depthDescriptor.depthWriteEnabled = YES;
-	return [_pipeline.device newDepthStencilStateWithDescriptor:depthDescriptor];
 }
 
 - (void) encode
 {
 	for (NSUInteger i = 0; i < _textureManager.textureIDs.count; i++) {
 		id<MTLTexture> albedoTexture = _textureManager.albedoTextures[_textureManager.textureIDs[i]];
-		[albedoTextureArgumentEncoder setTexture:albedoTexture atIndex:i];
-		[_residencySet addAllocation:albedoTexture];
+		[albedoTextures.argumentEncoder setTexture:albedoTexture atIndex:i];
+		[albedoTexturesForIntersectionFunction.argumentEncoder setTexture:albedoTexture atIndex:i];
 		
 		id<MTLTexture> normalTexture = _textureManager.normalMaps[_textureManager.textureIDs[i]];
-		[normalTextureArgumentEncoder setTexture:normalTexture atIndex:i];
+		[normalMaps.argumentEncoder setTexture:normalTexture atIndex:i];
+
+		[_residencySet addAllocation:albedoTexture];
 		[_residencySet addAllocation:normalTexture];
 	}
 	[_residencySet commit];
 
-	MTL4RenderPassDescriptor *configuration = [MTL4RenderPassDescriptor new];
+	NSString *label = [NSString stringWithFormat:@"Initial render (frame %llu)", _view.frameNumber];
+	id<MTL4ComputeCommandEncoder> encoder = [_pipeline createComputeCommandEncoderForPipeline:pipelineState
+																						label:label];
 
-	if ([_textures containsObject:_diffuseAlbedoTexture]) {
-		MTLRenderPassColorAttachmentDescriptor *diffuseAlbedo = configuration.colorAttachments[InitialRenderAttachmentDiffuseAlbedo];
-		diffuseAlbedo.texture = _diffuseAlbedoTexture;
-		diffuseAlbedo.loadAction = MTLLoadActionClear;
-		// Render a white sky, which the raytracing pass will multiply down
-		diffuseAlbedo.clearColor = MTLClearColorMake(1.0, 1.0, 1.0, 1.0);
-		diffuseAlbedo.storeAction = MTLStoreActionStore;
-	}
+	for (id<MTLFence> fence in _fencesToAwait) [encoder waitForFence:fence beforeEncoderStages:MTLStageDispatch];
 
-	if ([_textures containsObject:_depthTexture]) {
-		MTLRenderPassColorAttachmentDescriptor *depth = configuration.colorAttachments[InitialRenderAttachmentDepth];
-		depth.texture = _depthTexture;
-		depth.loadAction = MTLLoadActionClear;
-		depth.clearColor = MTLClearColorMake(1.0, 1.0, 1.0, 1.0);
-		depth.storeAction = MTLStoreActionStore;
-	}
+	[argumentTable setResource:_geometryManager.topLevelIAS.gpuResourceID atBufferIndex:InitialKernelAccelerationStructureIndex];
+
+	[intersectionFunctionTable setBuffer:_geometryManager.perInstanceDataBuffer offset:0 atIndex:AlphaTestPerInstanceDataIndex];
+	[intersectionFunctionTable setBuffer:albedoTexturesForIntersectionFunction.argumentBuffer offset:0 atIndex:AlphaTestAlbedoTexturesIndex];
+	[argumentTable setResource:intersectionFunctionTable.gpuResourceID atBufferIndex:InitialKernelIntersectionFunctionTableIndex];
+
+	[argumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:InitialKernelUniformsIndex];
+	[argumentTable setAddress:_geometryManager.perInstanceDataBuffer.gpuAddress atIndex:InitialKernelPerInstanceDataIndex];
+
+	[argumentTable setAddress:albedoTextures.argumentBuffer.gpuAddress atIndex:InitialKernelAlbedoTexturesIndex];
+	[argumentTable setAddress:normalMaps.argumentBuffer.gpuAddress atIndex:InitialKernelNormalMapsIndex];
+
+	[argumentTable setTexture:_diffuseAlbedoTexture.gpuResourceID atIndex:InitialKernelOutputDiffuseAlbedo];
+	[argumentTable setTexture:_specularAlbedoTexture.gpuResourceID atIndex:InitialKernelOutputSpecularAlbedo];
+	[argumentTable setTexture:_roughnessTexture.gpuResourceID atIndex:InitialKernelOutputRoughness];
+	[argumentTable setTexture:_depthTexture.gpuResourceID atIndex:InitialKernelOutputDepth];
+	[argumentTable setTexture:_normalTexture.gpuResourceID atIndex:InitialKernelOutputNormal];
+	[argumentTable setTexture:_motionTexture.gpuResourceID atIndex:InitialKernelOutputMotion];
 	
-	if ([_textures containsObject:_normalTexture]) {
-		MTLRenderPassColorAttachmentDescriptor *normal = configuration.colorAttachments[InitialRenderAttachmentNormal];
-		normal.texture = _normalTexture;
-		normal.loadAction = MTLLoadActionClear;
-		normal.clearColor = MTLClearColorMake(0.0, 0.0, 0.0, 1.0);
-		normal.storeAction = MTLStoreActionStore;
-	}
-	
-	if ([_textures containsObject:_specularAlbedoTexture]) {
-		MTLRenderPassColorAttachmentDescriptor *specularAlbedo = configuration.colorAttachments[InitialRenderAttachmentSpecularAlbedo];
-		specularAlbedo.texture = _specularAlbedoTexture;
-		specularAlbedo.loadAction = MTLLoadActionClear;
-		specularAlbedo.clearColor = MTLClearColorMake(0.0, 0.0, 0.0, 1.0);
-		specularAlbedo.storeAction = MTLStoreActionStore;
-	}
-	
-	if ([_textures containsObject:_roughnessTexture]) {
-		MTLRenderPassColorAttachmentDescriptor *roughness = configuration.colorAttachments[InitialRenderAttachmentRoughness];
-		roughness.texture = _roughnessTexture;
-		roughness.loadAction = MTLLoadActionClear;
-		roughness.clearColor = MTLClearColorMake(1.0, 1.0, 1.0, 1.0);
-		roughness.storeAction = MTLStoreActionStore;
-	}
-	
-	if ([_textures containsObject:_motionTexture]) {
-		MTLRenderPassColorAttachmentDescriptor *motion = configuration.colorAttachments[InitialRenderAttachmentMotion];
-		motion.texture = _motionTexture;
-		motion.loadAction = MTLLoadActionClear;
-		motion.clearColor = MTLClearColorMake(0.0, 0.0, 0.0, 1.0);
-		motion.storeAction = MTLStoreActionStore;
-	}
-	
-	id<MTL4RenderCommandEncoder> renderPassEncoder = [_pipeline.commandBuffer renderCommandEncoderWithDescriptor:configuration];
-	if (!renderPassEncoder) {
-		NSLog(@"Failed to create render command encoder");
-		return;
-	}
-	renderPassEncoder.label = [NSString stringWithFormat:@"Initial render (frame %llu)", _view.frameNumber];
-	
-	[renderPassEncoder setRenderPipelineState:pipelineState];
+	[encoder setArgumentTable:argumentTable];
 
-	for (id<MTLFence> fence in _fencesToAwait) [renderPassEncoder waitForFence:fence beforeEncoderStages:MTLStageVertex];
+	MTLSize threadsPerGrid = MTLSizeMake(_view.viewportSize.x, _view.viewportSize.y, 1);
+	[encoder dispatchThreads:threadsPerGrid threadsPerThreadgroup:[_pipeline getThreadsPerThreadgroupForPipeline:pipelineState]];
 
-	[renderPassEncoder setDepthStencilState:depthStencilState];
-	[renderPassEncoder setViewport:[_view getViewportWithPixelScaling:NO]];
-	
-	[vertexArgumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:InitialRenderVertexShaderUniformsIndex];
-	[vertexArgumentTable setAddress:_geometryManager.rasterizerVertexBuffer.gpuAddress atIndex:InitialRenderVertexShaderVertexDataIndex];
+	for (id<MTLFence> fence in _fencesToUpdate) [encoder updateFence:fence afterEncoderStages:MTLStageDispatch];
 
-	[fragmentArgumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:InitialRenderFragmentShaderUniformsIndex];
-	[fragmentArgumentTable setAddress:albedoTextureArgumentBuffer.gpuAddress atIndex:InitialRenderFragmentShaderAlbedoTexturesIndex];
-	[fragmentArgumentTable setAddress:normalTextureArgumentBuffer.gpuAddress atIndex:InitialRenderFragmentShaderNormalMapsIndex];
-
-	[renderPassEncoder setArgumentTable:vertexArgumentTable atStages:MTLRenderStageVertex];
-	[renderPassEncoder setArgumentTable:fragmentArgumentTable atStages:MTLRenderStageFragment];
-	[renderPassEncoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:(_geometryManager.numRasterizerTriangles * 3)];
-
-	for (id<MTLFence> fence in _fencesToUpdate) [renderPassEncoder updateFence:fence afterEncoderStages:MTLStageFragment];
-
-	[renderPassEncoder endEncoding];
+	[encoder endEncoding];
 }
 
 @end
