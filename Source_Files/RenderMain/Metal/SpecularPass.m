@@ -167,11 +167,8 @@
 	[argumentTable setTexture:_outputTexture.gpuResourceID atIndex:SpecularKernelOutImageIndex];
 	[encoder setArgumentTable:argumentTable];
 	
-	NSUInteger w = pipelineState.threadExecutionWidth;
-	NSUInteger h = pipelineState.maxTotalThreadsPerThreadgroup / w;
-	MTLSize threadsPerThreadgroup = MTLSizeMake( w, h, 1 );
 	MTLSize threadsPerGrid = MTLSizeMake(_outputTexture.width, _outputTexture.height, 1);
-	[encoder dispatchThreads:threadsPerGrid threadsPerThreadgroup:threadsPerThreadgroup];
+	[encoder dispatchThreads:threadsPerGrid threadsPerThreadgroup:[_pipeline getThreadsPerThreadgroupForPipeline:pipelineState]];
 
 	for (id<MTLFence> fence in _fencesToUpdate) [encoder updateFence:fence afterEncoderStages:MTLStageDispatch];
 	
