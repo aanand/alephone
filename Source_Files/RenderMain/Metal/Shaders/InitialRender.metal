@@ -147,7 +147,7 @@ initialRays(constant Uniforms                                     &uniforms     
 			texture2d<float, access::write>                        motionTexture             [[ texture(InitialKernelOutputMotion)                  ]],
 			uint2                                                  tid                       [[ thread_position_in_grid                             ]])
 {
-	float2 screenPosition = getScreenPosition(tid, uniforms);
+	float2 screenPosition = getScreenPositionUnjittered(tid, uniforms);
 	float3x3 viewBasis = getViewBasis(uniforms);
 	float3 origin = float3(uniforms.camera.origin);
 	float3 direction = getRayDirection(screenPosition, viewBasis);

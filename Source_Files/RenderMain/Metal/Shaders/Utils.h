@@ -34,6 +34,11 @@ inline float2 getScreenPosition(uint2 tid, constant Uniforms &uniforms) {
 	return (float2(tid) + uniforms.camera.jitter) * deltaXY;
 }
 
+inline float2 getScreenPositionUnjittered(uint2 tid, constant Uniforms &uniforms) {
+	float2 deltaXY = float2(1.0) / float2(uniforms.resolution);
+	return float2(tid) * deltaXY;
+}
+
 // World-space vectors representing view-space X, Y and Z, with X and Y scaled to the frustum
 inline float3x3 getViewBasis(constant Uniforms &uniforms) {
 	float frustumWidth = tan(radians(uniforms.camera.fov/2));
