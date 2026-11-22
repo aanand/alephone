@@ -15,7 +15,7 @@ using namespace metal;
 #include "Sampling.h"
 #include "RayTracer.h"
 
-constant float M_CAP_TEMPORAL = 30.0;
+constant float M_CAP_TEMPORAL = 3.0;
 constant float M_CAP_SPATIAL = 500.0;
 
 constant int SPATIAL_N = 4;
