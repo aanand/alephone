@@ -59,7 +59,7 @@ GBuffer castInitialRays(thread RayTracer &rayTracer,
 	GBuffer output = {
 		.diffuseAlbedo = float3(1.0),
 		.specularAlbedo = float3(1.0),
-		.roughness = 1.0,
+		.roughness = 0.5,
 		.depth = 1.0,
 		.normal = float3(0.0),
 		.motion = float2(0.0),
@@ -107,15 +107,15 @@ GBuffer castInitialRays(thread RayTracer &rayTracer,
 			sampler refractedSampler = getSampler(refractedData);
 			float3 albedo = context.albedoTextures->textures[refractedData->surface.textureIndex].sample(refractedSampler, refractedHitUV).rgb;
 			output.diffuseAlbedo = albedo;
-			output.specularAlbedo = albedo;
 		}
 	} else {
 		if (initialHitData->surface.textureIndex > 0) {
 			float3 albedo = context.albedoTextures->textures[initialHitData->surface.textureIndex].sample(initialHitSampler, initialHitUV).rgb;
 			output.diffuseAlbedo = albedo;
-			output.specularAlbedo = albedo;
 		}
 	}
+	
+	output.specularAlbedo = float3(getSpecularContribution(direction, normal, initialHitData->surface.material));
 
 	float4 currentScreenPosition = transform(hitPoint, context.uniforms->camera);
 	output.depth = currentScreenPosition.z / currentScreenPosition.w;
@@ -172,6 +172,6 @@ initialRays(constant Uniforms                                     &uniforms     
 	specularAlbedoTexture.write(float4(output.specularAlbedo, 1.0), tid);
 	roughnessTexture.write(float4(output.roughness), tid);
 	depthTexture.write(float4(output.depth), tid);
-	normalTexture.write(float4(output.normal * 0.5 + 0.5, 1.0), tid);
+	normalTexture.write(float4(output.normal, 1.0), tid);
 	motionTexture.write(float4(output.motion, 1.0, 1.0), tid);
 }

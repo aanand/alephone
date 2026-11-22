@@ -135,6 +135,13 @@ inline float3 getRefractedDirection(float3 direction, float3 normal, const devic
 	return refractedDirection;
 }
 
+inline float getSpecularContribution(float3 direction, float3 normal, Material material) {
+	float f0 = material.f0;
+	float LdotH = clamp(dot(direction, -normal), 0.0, 1.0);
+	float schlick = f0 + (1.0 - f0) * pow(1.0 - LdotH, 5.0);
+	return schlick * (1.0 - material.roughness);
+}
+
 inline sampler getSampler(const device RayTracingData *data) {
 	return data->surface.material.isSubstituteTexture ?
 		sampler(mag_filter::linear, min_filter::linear, address::repeat) :

@@ -130,13 +130,6 @@ float3 getEmission(RayTracingResult intersection,
 					   context.lightSources);
 }
 
-float getSpecularContribution(float3 direction, float3 normal, Material material) {
-	float f0 = material.f0;
-	float LdotH = clamp(dot(direction, -normal), 0.0, 1.0);
-	float schlick = f0 + (1.0 - f0) * pow(1.0 - LdotH, 5.0);
-	return schlick * (1.0 - material.roughness);
-}
-
 float3 collectSpecularSample(float3 xV, float3 nV,
 							 float3 incomingDirection,
 							 const device RayTracingData *hitData,
@@ -337,7 +330,7 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 	}
 	
 	float3 xV = origin + (direction * initialRayResult.distance);
-	float3 nV = context.normalBuffer->read(context.tid).xyz * 2.0 - 1.0;
+	float3 nV = context.normalBuffer->read(context.tid).xyz;
 
 	float3 specularComponent = collectSpecularSample(xV, nV, direction, initialHitData, rayTracer, context);
 
