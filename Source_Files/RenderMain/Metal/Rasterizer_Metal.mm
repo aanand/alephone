@@ -557,9 +557,11 @@ Material getMaterial(NSString *textureID, bool isLandscape, bool hasNormalMap, b
 }
 
 void AddWall(short polygonIdx,
+			 short vertexIdx,
+			 short sideIdx,
+			 MetalWallType type,
 			 polygon_data *polygon,
 			 line_data *line,
-			 short vertexIdx,
 			 vertical_surface_data *surface,
 			 bool isDynamic)
 {
@@ -605,12 +607,14 @@ void AddWall(short polygonIdx,
 		.material = material,
 	};
 
-	MetalWall *wall = [[MetalWall alloc] initWithV0:v0
-												 v1:v1
-											 bottom:surface->h0
-												top:surface->h1
-												 uv:uv
-											surface:mSurface];
+	MetalWall *wall = [[MetalWall alloc] initWithIndex:sideIdx
+												  type:type
+													v0:v0
+													v1:v1
+												bottom:surface->h0
+												   top:surface->h1
+													uv:uv
+											   surface:mSurface];
 	
 	if (isDynamic) {
 		[renderer addDynamicWall:wall enabled:shouldMarkVisible(polygonIdx)];
@@ -619,10 +623,12 @@ void AddWall(short polygonIdx,
 	}
 }
 
-void AddHorizontalSurface(short polygonIdx, polygon_data *polygon, horizontal_surface_data *surface, bool isCeiling, bool isDynamic) {
+void AddHorizontalSurface(short polygonIdx, polygon_data *polygon, horizontal_surface_data *surface, MetalPolygonType type, bool isDynamic) {
 	if (surface->texture == UNONE) {
 		return;
 	}
+	
+	bool isCeiling = (type == MetalPolygonCeiling);
 	
 	PolygonTexture *texture = LoadPolygonTexture(surface->texture, surface->transfer_mode);
 	NSString *textureID = texture.textureID;
@@ -631,7 +637,6 @@ void AddHorizontalSurface(short polygonIdx, polygon_data *polygon, horizontal_su
 	auto vertices = std::vector<simd_int2>(polygon->vertex_count);
 	auto uv = std::vector<simd_float2>(polygon->vertex_count);
 	
-	// Pulled out of RenderRasterize_Shader::render_node_floor_or_ceiling()
 	for (int i = 0; i < polygon->vertex_count; i++) {
 		world_point2d position = get_endpoint_data(polygon->endpoint_indexes[isCeiling ? (polygon->vertex_count - 1 - i) : i])->vertex;
 		vertices[i] = { position.x, position.y };
@@ -655,15 +660,16 @@ void AddHorizontalSurface(short polygonIdx, polygon_data *polygon, horizontal_su
 		.material = material,
 	};
 
-	MetalPolygon *mPolygon = [[MetalPolygon alloc] initWithVertexCount:polygon->vertex_count
-															  vertices:vertices.data()
-																	uv:uv.data()
-																height:surface->height
-															   surface:mSurface];
+	MetalPolygon *mPolygon = [[MetalPolygon alloc] initWithIndex:polygonIdx
+															type:type
+													 vertexCount:polygon->vertex_count
+														vertices:vertices.data()
+															  uv:uv.data()
+														  height:surface->height
+														 surface:mSurface];
 	
 	if (isDynamic) {
-		int polyId = (polygonIdx * 2) + (isCeiling ? 1 : 0);
-		[renderer addDynamicPolygon:mPolygon withID:polyId enabled:shouldMarkVisible(polygonIdx)];
+		[renderer addDynamicPolygon:mPolygon enabled:shouldMarkVisible(polygonIdx)];
 	} else {
 		[renderer addStaticPolygon:mPolygon];
 	}
@@ -682,14 +688,14 @@ void AddHorizontalSurfaces(short polygonIdx, polygon_data *polygon, bool isDynam
 		floor.height = polygon->floor_height;
 		floor.transfer_mode = polygon->floor_transfer_mode;
 		floor.lightsource_index = polygon->floor_lightsource_index;
-		AddHorizontalSurface(polygonIdx, polygon, &floor, false, isDynamicPass);
+		AddHorizontalSurface(polygonIdx, polygon, &floor, MetalPolygonFloor, isDynamicPass);
 		
 		ceiling.texture = polygon->ceiling_texture;
 		ceiling.origin = polygon->ceiling_origin;
 		ceiling.height = polygon->ceiling_height;
 		ceiling.transfer_mode = polygon->ceiling_transfer_mode;
 		ceiling.lightsource_index = polygon->ceiling_lightsource_index;
-		AddHorizontalSurface(polygonIdx, polygon, &ceiling, true, isDynamicPass);
+		AddHorizontalSurface(polygonIdx, polygon, &ceiling, MetalPolygonCeiling, isDynamicPass);
 	}
 	
 	// Media goes in dynamic geometry because it animates up and down.
@@ -701,7 +707,7 @@ void AddHorizontalSurfaces(short polygonIdx, polygon_data *polygon, bool isDynam
 		media_surface.height = media->height;
 		media_surface.transfer_mode = media->transfer_mode;
 		media_surface.lightsource_index = polygon->media_lightsource_index;
-		AddHorizontalSurface(polygonIdx, polygon, &media_surface, false, isDynamicPass);
+		AddHorizontalSurface(polygonIdx, polygon, &media_surface, MetalPolygonMedia, isDynamicPass);
 	}
 }
 
@@ -735,32 +741,32 @@ void AddWalls(short polygonIdx, polygon_data *polygon, bool isDynamicPass) {
 			case _full_side:
 				wall.h0 = polygon->floor_height;
 				wall.h1 = polygon->ceiling_height;
-				AddWall(polygonIdx, polygon, line, vertexIdx, &wall, isDynamicPass);
+				AddWall(polygonIdx, vertexIdx, sideIdx, MetalWallPrimary, polygon, line, &wall, isDynamicPass);
 				break;
 
 			case _low_side:
 				wall.h0 = polygon->floor_height;
 				wall.h1 = line->highest_adjacent_floor;
-				AddWall(polygonIdx, polygon, line, vertexIdx, &wall, isDynamicPass);
+				AddWall(polygonIdx, vertexIdx, sideIdx, MetalWallPrimary, polygon, line, &wall, isDynamicPass);
 				break;
 
 			case _high_side:
 				wall.h0 = line->lowest_adjacent_ceiling;
 				wall.h1 = polygon->ceiling_height;
-				AddWall(polygonIdx, polygon, line, vertexIdx, &wall, isDynamicPass);
+				AddWall(polygonIdx, vertexIdx, sideIdx, MetalWallPrimary, polygon, line, &wall, isDynamicPass);
 				break;
 
 			case _split_side:
 				wall.h0 = line->lowest_adjacent_ceiling;
 				wall.h1 = polygon->ceiling_height;
-				AddWall(polygonIdx, polygon, line, vertexIdx, &wall, isDynamicPass);
+				AddWall(polygonIdx, vertexIdx, sideIdx, MetalWallPrimary, polygon, line, &wall, isDynamicPass);
 
 				wall.h0 = polygon->floor_height;
 				wall.h1 = line->highest_adjacent_floor;
 				wall.texture_definition = &side->secondary_texture;
 				wall.transfer_mode = side->secondary_transfer_mode;
 				wall.lightsource_index = isControlPanel ? NONE : side->secondary_lightsource_index;
-				AddWall(polygonIdx, polygon, line, vertexIdx, &wall, isDynamicPass);
+				AddWall(polygonIdx, vertexIdx, sideIdx, MetalWallSecondary, polygon, line, &wall, isDynamicPass);
 
 				break;
 		}
@@ -771,7 +777,7 @@ void AddWalls(short polygonIdx, polygon_data *polygon, bool isDynamicPass) {
 			wall.texture_definition = &side->transparent_texture;
 			wall.transfer_mode = side->transparent_transfer_mode;
 			wall.lightsource_index = isControlPanel ? NONE : side->transparent_lightsource_index;
-			AddWall(polygonIdx, polygon, line, vertexIdx, &wall, isDynamicPass);
+			AddWall(polygonIdx, vertexIdx, sideIdx, MetalWallTransparent, polygon, line, &wall, isDynamicPass);
 		}
 	}
 }

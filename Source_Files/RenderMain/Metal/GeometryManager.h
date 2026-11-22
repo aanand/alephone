@@ -40,7 +40,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void) encodeBuildCommandsForDynamicGeometry;
 
 - (void) addStaticPolygon:(MetalPolygon*)polygon;
-- (void) addDynamicPolygon:(MetalPolygon*)polygon withID:(int)ID enabled:(BOOL)isEnabled;
+- (void) addDynamicPolygon:(MetalPolygon *)polygon enabled:(BOOL)isEnabled;
 - (void) addStaticWall:(MetalWall*)wall;
 - (void) addDynamicWall:(MetalWall*)wall enabled:(BOOL)isEnabled;
 - (void) updateSprite:(MetalSprite*)sprite;

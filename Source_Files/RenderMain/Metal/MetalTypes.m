@@ -103,9 +103,11 @@ bool isValidTangent(simd_float4 t) {
 
 @implementation MetalPolygon
 
--(MetalPolygon *)initWithVertexCount:(NSUInteger)vertexCount vertices:(simd_int2 *)vertices uv:(simd_float2 *)uv height:(int)height surface:(Surface)surface
+-(MetalPolygon *)initWithIndex:(short)index type:(MetalPolygonType)type vertexCount:(NSUInteger)vertexCount vertices:(simd_int2 *)vertices uv:(simd_float2 *)uv height:(int)height surface:(Surface)surface
 {
 	if (self = [super init]) {
+		_index = index;
+		_type = type;
 		_vertexCount = vertexCount;
 		_vertices = malloc(sizeof(simd_int2)*vertexCount); memcpy(_vertices, vertices, sizeof(simd_int2)*vertexCount);
 		_uv = malloc(sizeof(simd_float2)*vertexCount); memcpy(_uv, uv, sizeof(simd_float2)*vertexCount);
@@ -184,9 +186,11 @@ bool isValidTangent(simd_float4 t) {
 
 @implementation MetalWall
 
--(MetalWall *)initWithV0:(simd_int2)v0 v1:(simd_int2)v1 bottom:(int)bottom top:(int)top uv:(simd_float4x2)uv surface:(Surface)surface
+-(MetalWall *)initWithIndex:(short)index type:(MetalWallType)type v0:(simd_int2)v0 v1:(simd_int2)v1 bottom:(int)bottom top:(int)top uv:(simd_float4x2)uv surface:(Surface)surface
 {
 	if (self = [super init]) {
+		_index = index;
+		_type = type;
 		_v0 = v0;
 		_v1 = v1;
 		_bottom = bottom;
@@ -260,7 +264,7 @@ bool isValidTangent(simd_float4 t) {
 
 @implementation MetalSprite
 
--(MetalSprite *)initWithIndex:(NSInteger)index uv:(simd_float4x2)uv rect:(Rect)rect position:(simd_int3)position rotation:(float)rotation surface:(Surface)surface
+-(MetalSprite *)initWithIndex:(short)index uv:(simd_float4x2)uv rect:(Rect)rect position:(simd_int3)position rotation:(float)rotation surface:(Surface)surface
 {
 	if (self = [super init]) {
 		_index = index;

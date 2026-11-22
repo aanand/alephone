@@ -212,16 +212,18 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	return instanceID;
 }
 
--(void)addDynamicPolygon:(MetalPolygon *)polygon withID:(int)ID enabled:(BOOL)isEnabled {
+-(void)addDynamicPolygon:(MetalPolygon *)polygon enabled:(BOOL)isEnabled {
 	[polygon eachTriangle:^(Triangle triangle) {
 		[self addDynamicTriangle:triangle];
 	}];
-
-	NSNumber *primitiveIdx = [dynamicPolygonPrimitiveIndices objectForKey:[NSNumber numberWithInt:ID]];
+	
+	int ID = polygon.index * MetalPolygon_NumTypes + polygon.type;
+	NSNumber *key = [NSNumber numberWithInt:ID];
+	NSNumber *primitiveIdx = [dynamicPolygonPrimitiveIndices objectForKey:key];
 	if (primitiveIdx == nil) {
 		id<ASTrianglePrimitive> primitive = [polygon primitiveForTextureIDs:_textureManager.textureIDs];
 		primitiveIdx = [NSNumber numberWithUnsignedLong:[dynamicIASManager addPrimitive:primitive]];
-		[dynamicPolygonPrimitiveIndices setObject:primitiveIdx forKey:[NSNumber numberWithInt:ID]];
+		[dynamicPolygonPrimitiveIndices setObject:primitiveIdx forKey:key];
 	}
 	
 	RayTracingData instanceData = {

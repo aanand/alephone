@@ -203,8 +203,8 @@ API_AVAILABLE(macos(26.0))
 	[geometryManager addStaticWall:wall];
 }
 
--(void)addDynamicPolygon:(MetalPolygon *)polygon withID:(int)ID enabled:(BOOL)isEnabled {
-	[geometryManager addDynamicPolygon:polygon withID:ID enabled:isEnabled];
+- (void) addDynamicPolygon:(MetalPolygon *)polygon enabled:(BOOL)isEnabled {
+	[geometryManager addDynamicPolygon:polygon enabled:isEnabled];
 }
 
 -(void)addDynamicWall:(MetalWall *)wall enabled:(BOOL)isEnabled {

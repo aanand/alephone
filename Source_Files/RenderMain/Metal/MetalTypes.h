@@ -80,23 +80,34 @@ typedef struct {
 
 #pragma mark - World geometry types
 
+typedef enum {
+	MetalPolygonCeiling,
+	MetalPolygonFloor,
+	MetalPolygonMedia,
+	MetalPolygon_NumTypes,
+} MetalPolygonType;
+
 /**
  A horizontal polygon (floor or ceiling).
  Vertices are in world-space, i.e. X=east, Y=south.
  */
 @interface MetalPolygon : NSObject
 
+@property (nonatomic, readonly) short index;
+@property (nonatomic, readonly) MetalPolygonType type;
 @property (nonatomic, readonly) NSUInteger vertexCount;
 @property (nonatomic, readonly) simd_int2* vertices;
 @property (nonatomic, readonly) simd_float2* uv;
 @property (nonatomic, readonly) int height;
 @property (nonatomic, readonly) Surface surface;
 
-- (MetalPolygon*) initWithVertexCount:(NSUInteger)vertexCount
-							 vertices:(simd_int2*)vertices
-								   uv:(simd_float2*)uv
-							   height:(int)height
-							  surface:(Surface)surface;
+- (MetalPolygon*) initWithIndex:(short)index
+						   type:(MetalPolygonType)type
+					vertexCount:(NSUInteger)vertexCount
+					   vertices:(simd_int2*)vertices
+							 uv:(simd_float2*)uv
+						 height:(int)height
+						surface:(Surface)surface;
 
 - (void) eachTriangle:(void (^)(Triangle triangle))callback;
 - (id<ASTrianglePrimitive>) primitiveForTextureIDs:(NSOrderedSet<NSString*>*)textureIDs;
@@ -105,6 +116,13 @@ typedef struct {
 
 @end
 
+typedef enum {
+	MetalWallPrimary,
+	MetalWallSecondary,
+	MetalWallTransparent,
+	MetalWall_NumTypes,
+} MetalWallType;
+
 /**
  A vertical rectangle in the world.
  Vertices are in world-space, i.e. X=east, Y=south.
@@ -112,6 +130,8 @@ typedef struct {
  */
 @interface MetalWall : NSObject
 
+@property (nonatomic, readonly) short index;
+@property (nonatomic, readonly) MetalWallType type;
 @property (nonatomic, readonly) simd_int2 v0;
 @property (nonatomic, readonly) simd_int2 v1;
 @property (nonatomic, readonly) int bottom;
@@ -119,12 +139,14 @@ typedef struct {
 @property (nonatomic, readonly) simd_float4x2 uv;
 @property (nonatomic, readonly) Surface surface;
 
-- (MetalWall*) initWithV0:(simd_int2)v0
-					   v1:(simd_int2)v1
-				   bottom:(int)bottom
-					  top:(int)top
-					   uv:(simd_float4x2)uv
-				  surface:(Surface)surface;
+- (MetalWall*) initWithIndex:(short)index
+						type:(MetalWallType)type
+						  v0:(simd_int2)v0
+						  v1:(simd_int2)v1
+					  bottom:(int)bottom
+						 top:(int)top
+						  uv:(simd_float4x2)uv
+					 surface:(Surface)surface;
 
 - (void) eachTriangle:(void (^)(Triangle triangle))callback;
 - (simd_float4x3) instanceTransform;
@@ -137,14 +159,14 @@ typedef struct {
  */
 @interface MetalSprite : NSObject
 
-@property (nonatomic, readonly) NSInteger index;
+@property (nonatomic, readonly) short index;
 @property (nonatomic, readonly) simd_float4x2 uv;
 @property (nonatomic, readonly) Rect rect;
 @property (nonatomic, readonly) simd_int3 position;
 @property (nonatomic, readonly) float rotation;
 @property (nonatomic, readonly) Surface surface;
 
-- (MetalSprite*) initWithIndex:(NSInteger)index
+- (MetalSprite*) initWithIndex:(short)index
 							uv:(simd_float4x2)uv
 						  rect:(Rect)rect
 					  position:(simd_int3)position
