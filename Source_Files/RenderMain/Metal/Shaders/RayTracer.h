@@ -51,16 +51,20 @@ inline RayTracingResult castRay(float3 origin, float3 direction, thread RayTrace
 	return castRay(origin, direction, MASK_ENABLED, rayTracer);
 }
 
-inline bool isVisible(float3 from, float3 to, thread RayTracer &rayTracer) {
+inline bool isVisible(float3 from, float3 to, uint mask, thread RayTracer &rayTracer) {
 	ray ray;
 	ray.origin = from;
 	ray.direction = normalize(to - from);
 	ray.min_distance = rayEpsilon;
 	ray.max_distance = distance(from, to) - rayEpsilon;
 	
-	RayTracingResult result = castRay(ray, rayTracer);
+	RayTracingResult result = castRay(ray, mask, rayTracer);
 	
 	return result.type == intersection_type::none;
+}
+
+inline bool isVisible(float3 from, float3 to, thread RayTracer &rayTracer) {
+	return isVisible(from, to, MASK_ENABLED, rayTracer);
 }
 
 inline float3 getEmission(RayTracingResult intersection,

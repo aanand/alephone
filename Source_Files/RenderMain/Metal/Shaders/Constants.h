@@ -13,7 +13,7 @@ using namespace metal;
 
 
 constant float defaultAttenuation = 0.9;
-constant float3 defaultAbsorption = float3(0.1, 0.05, 0.01);
+constant float3 defaultAbsorption = float3(1.0, 0.2, 0.1);
 
 constant bool toneMap = true;
 

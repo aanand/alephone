@@ -269,77 +269,6 @@ Reservoir reuseSpatialSamples(thread Reservoir &r,
 	return combineReservoirs(r, spatialReservoir, seed);
 }
 
-// For transparent materials, perform a naïve 3-ray Monte Carlo path trace.
-// First ray continues into the medium, second ray hopefully bounces back up, third ray escapes and hopefully hits a light.
-float3 collectRefractedSample(float3 xV, float3 nV,
-							  float3 incomingDirection,
-							  thread RayTracingResult &initialHitResult,
-							  const device RayTracingData *initialHitData,
-							  thread RayTracer &rayTracer,
-							  thread ReSTIRContext &context,
-							  thread float &seed)
-{
-	float3 currentPosition = xV;
-	float3 currentNormal = nV;
-	float3 currentDirection = incomingDirection;
-	RayTracingResult currentResult = initialHitResult;
-	const device RayTracingData *currentData = initialHitData;
-	
-	float3 tcol = float3(0.0);
-	float3 fcol = float3(1.0);
-
-	bool isInMedium = context.uniforms->isInMedium;
-
-	int bounce = 0;
-	while (true) {
-		float3 outgoingDirection;
-
-		if (isInMedium) {
-			fcol *= absorb(defaultAbsorption, currentResult.distance);
-		}
-
-		if (currentData->surface.material.isRefractive) {
-			isInMedium = !isInMedium;
-
-			bool isEntering = dot(currentDirection, currentData->surface.normal) < 0.0;
-			float refractiveIndex = currentData->surface.material.refractiveIndex;
-			
-			float3 refractedDirection = refract(currentDirection,
-												isEntering ? currentNormal : -currentNormal,
-												isEntering ? 1.0/refractiveIndex : refractiveIndex);
-			
-			outgoingDirection = length(refractedDirection) < 0.5 ? reflect(currentDirection, currentNormal) : refractedDirection;
-		} else {
-			float3 emission = getEmission(currentResult, currentDirection, rayTracer, context);
-			tcol += fcol * emission;
-
-			if (currentData->surface.material.isLandscape) break;
-
-//			float3 albedo = getAlbedo(currentResult, rayTracer);
-//			fcol *= albedo;
-			
-			outgoingDirection = sampleUnitHemisphereCosineWeighted(hash2(seed), currentNormal);
-		}
-		
-		if (bounce >= 3) break;
-		
-		RayTracingResult result = castRay(currentPosition, outgoingDirection, rayTracer);
-		if (result.type == intersection_type::none) break;
-
-		const device RayTracingData *data = getData(result, rayTracer);
-		float3 normal = data->surface.normal;
-		
-		currentPosition = currentPosition + outgoingDirection * result.distance;
-		currentNormal = normal;
-		currentDirection = outgoingDirection;
-		currentResult = result;
-		currentData = data;
-		bounce++;
-	}
-	
-	return tcol * fcol;
-}
-
 float3 diffuseReSTIR(float3 xV, float3 nV, float3 albedo,
 					 thread RayTracer &rayTracer,
 					 thread ReSTIRContext &context,
@@ -380,7 +309,7 @@ float3 diffuseReSTIR(float3 xV, float3 nV, float3 albedo,
 float3 samplePlayerLightEmission(float3 xV, float3 nV, thread RayTracer &rayTracer, thread ReSTIRContext &context) {
 	float3 playerLightPosition = getPlayerLightPosition(context.forward, context.uniforms);
 
-	if (!isVisible(xV, playerLightPosition, rayTracer)) {
+	if (!isVisible(xV, playerLightPosition, MASK_SOLID, rayTracer)) {
 		return float3(0.0);
 	}
 	
@@ -412,9 +341,26 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 
 	float3 specularComponent = collectSpecularSample(xV, nV, direction, initialHitData, rayTracer, context);
 
+	float3 absorption = 1.0;
+	if (context.uniforms->isInMedium) {
+		absorption = absorb(defaultAbsorption, initialRayResult.distance);
+	}
+	
 	if (initialHitData->surface.material.isRefractive) {
-		float3 refractedComponent = collectRefractedSample(xV, nV, direction, initialRayResult, initialHitData, rayTracer, context, seed);
-		return specularComponent + refractedComponent;
+		float3 refractedDirection = getRefractedDirection(direction, nV, initialHitData);
+
+		RayTracingResult refractedHit = castRay(xV, refractedDirection, rayTracer);
+		if (refractedHit.type != intersection_type::none) {
+			const device RayTracingData *refractedData = getData(refractedHit, rayTracer);
+			if (!refractedData->surface.material.isLandscape) {
+				xV += refractedDirection * refractedHit.distance;
+				nV = refractedData->surface.normal;
+				
+				if (!context.uniforms->isInMedium) {
+					absorption = absorb(defaultAbsorption, refractedHit.distance);
+				}
+			}
+		}
 	}
 	
 	float3 playerLightEmission = samplePlayerLightEmission(xV, nV, rayTracer, context);
@@ -423,12 +369,7 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 	float3 diffuseComponent = diffuseReSTIR(xV, nV, albedo, rayTracer, context, seed);
 
 	float3 result = directEmission + specularComponent + (playerLightEmission * albedo) + diffuseComponent;
-
-	// Apply absorption to the final result if we're underwater.
-	// This is inaccurate - it doesn't count for absorption in bounced light - but it's close enough.
-	if (context.uniforms->isInMedium) {
-		result *= absorb(defaultAbsorption, initialRayResult.distance);
-	}
+	result *= absorption;
 	
 	return result;
 }

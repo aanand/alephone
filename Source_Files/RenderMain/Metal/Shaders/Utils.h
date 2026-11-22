@@ -120,6 +120,21 @@ inline float getPlayerLightIntensity(constant Uniforms *uniforms, float3 forward
 	return weaponFlare + flashlight;
 }
 
+inline float3 getRefractedDirection(float3 direction, float3 normal, const device RayTracingData *hitData) {
+	float refractiveIndex = hitData->surface.material.refractiveIndex;
+	bool isEntering = dot(direction, hitData->surface.normal) < 0.0;
+
+	float3 refractionNormal = isEntering ? normal : -normal;
+	float eta = isEntering ? 1.0/refractiveIndex : refractiveIndex;
+
+	float3 refractedDirection = refract(direction, refractionNormal, eta);
+	if (length(refractedDirection) < 0.5) {
+		refractedDirection = reflect(direction, refractionNormal);
+	}
+	
+	return refractedDirection;
+}
+
 inline sampler getSampler(const device RayTracingData *data) {
 	return data->surface.material.isSubstituteTexture ?
 		sampler(mag_filter::linear, min_filter::linear, address::repeat) :

@@ -74,22 +74,49 @@ GBuffer castInitialRays(thread RayTracer &rayTracer,
 	if (initialHitData->surface.material.isLandscape) {
 		return output;
 	}
-	
-	if (initialHitData->surface.textureIndex > 0) {
-		float2 uv = getUV(initialHit, initialHitData);
-		sampler sam = getSampler(initialHitData);
-		
-		float3 albedo = context.albedoTextures->textures[initialHitData->surface.textureIndex].sample(sam, uv).rgb;
-		output.diffuseAlbedo = albedo;
-		output.specularAlbedo = albedo;
-
-		float3 texelNormal = context.normalMaps->textures[initialHitData->surface.textureIndex].sample(sam, uv).xyz * 2.0 - 1.0;
-		float4 surfaceTangent = initialHitData->surface.tangent;
-		float3 surfaceNormal = initialHitData->surface.normal;
-		output.normal = (length(surfaceTangent.xyz) > 0.0) ? projectNormal(texelNormal, surfaceNormal, surfaceTangent) : surfaceNormal;
-	}
 
 	float3 hitPoint = origin + direction * initialHit.distance;
+	float2 initialHitUV = getUV(initialHit, initialHitData);
+	sampler initialHitSampler = getSampler(initialHitData);
+
+	float3 normal;
+
+	if (initialHitData->surface.textureIndex > 0) {
+		float3 texelNormal = context.normalMaps->textures[initialHitData->surface.textureIndex].sample(initialHitSampler, initialHitUV).xyz * 2.0 - 1.0;
+		float3 surfaceNormal = initialHitData->surface.normal;
+		float4 surfaceTangent = initialHitData->surface.tangent;
+		normal = (length(surfaceTangent.xyz) > 0.0) ? projectNormal(texelNormal, surfaceNormal, surfaceTangent) : surfaceNormal;
+		output.normal = normal;
+	}
+	
+	if (initialHitData->surface.material.isRefractive) {
+		float3 refractedDirection = getRefractedDirection(direction, normal, initialHitData);
+		
+		RayTracingResult refractedHit = castRay(hitPoint, refractedDirection, rayTracer);
+		if (refractedHit.type == intersection_type::none) {
+			return output;
+		}
+		
+		const device RayTracingData *refractedData = getData(refractedHit, rayTracer);
+		if (refractedData->surface.material.isLandscape) {
+			return output;
+		}
+		
+		if (refractedData->surface.textureIndex > 0) {
+			float2 refractedHitUV = getUV(refractedHit, refractedData);
+			sampler refractedSampler = getSampler(refractedData);
+			float3 albedo = context.albedoTextures->textures[refractedData->surface.textureIndex].sample(refractedSampler, refractedHitUV).rgb;
+			output.diffuseAlbedo = albedo;
+			output.specularAlbedo = albedo;
+		}
+	} else {
+		if (initialHitData->surface.textureIndex > 0) {
+			float3 albedo = context.albedoTextures->textures[initialHitData->surface.textureIndex].sample(initialHitSampler, initialHitUV).rgb;
+			output.diffuseAlbedo = albedo;
+			output.specularAlbedo = albedo;
+		}
+	}
+
 	float4 currentScreenPosition = transform(hitPoint, context.uniforms->camera);
 	output.depth = currentScreenPosition.z / currentScreenPosition.w;
 
