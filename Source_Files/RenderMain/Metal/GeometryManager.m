@@ -9,6 +9,35 @@
 #import "Common.h"
 #import "IASManager.h"
 
+const simd_float4x3 IDENTITY4x3 = {
+	.columns = {
+		{ 1.0, 0.0, 0.0 },
+		{ 0.0, 1.0, 0.0 },
+		{ 0.0, 0.0, 1.0 },
+		{ 0.0, 0.0, 0.0 },
+	}
+};
+
+const simd_float4x4 IDENTITY4x4 = {
+	.columns = {
+		{ 1.0, 0.0, 0.0, 0.0 },
+		{ 0.0, 1.0, 0.0, 0.0 },
+		{ 0.0, 0.0, 1.0, 0.0 },
+		{ 0.0, 0.0, 0.0, 1.0 },
+	}
+};
+
+simd_float4x4 fillOut(simd_float4x3 transform) {
+	return (simd_float4x4){
+		.columns = {
+			simd_make_float4(transform.columns[0], 0.0),
+			simd_make_float4(transform.columns[1], 0.0),
+			simd_make_float4(transform.columns[2], 0.0),
+			simd_make_float4(transform.columns[3], 1.0),
+		},
+	};
+}
+
 uint getMask(bool isEnabled, bool isTransparent) {
 	if (!isEnabled) return MASK_NONE;
 
@@ -41,6 +70,10 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	
 	id<MTLBuffer> scratchBuffer;
 	id<MTLResidencySet> _residencySet;
+	
+	NSMutableDictionary<NSNumber*, MetalPolygon*> *dynamicPolygons;
+	NSMutableDictionary<NSNumber*, MetalWall*> *dynamicWalls;
+	NSMutableDictionary<NSNumber*, MetalSprite*> *sprites;
 }
 
 -(instancetype)initWithPipeline:(MetalPipeline *)pipeline {
@@ -114,6 +147,10 @@ uint getMask(bool isEnabled, bool isTransparent) {
 
 	dynamicPolygonPrimitiveIndices = [NSMutableDictionary dictionary];
 	numInstances = 0;
+	
+	dynamicPolygons = [NSMutableDictionary dictionary];
+	dynamicWalls = [NSMutableDictionary dictionary];
+	sprites = [NSMutableDictionary dictionary];
 	
 	if (!verticalQuadPrimitive) {
 		// spriteQuad initializes exactly once and is reused across frames + level changes
@@ -219,6 +256,7 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	
 	int ID = polygon.index * MetalPolygon_NumTypes + polygon.type;
 	NSNumber *key = [NSNumber numberWithInt:ID];
+
 	NSNumber *primitiveIdx = [dynamicPolygonPrimitiveIndices objectForKey:key];
 	if (primitiveIdx == nil) {
 		id<ASTrianglePrimitive> primitive = [polygon primitiveForTextureIDs:_textureManager.textureIDs];
@@ -226,8 +264,13 @@ uint getMask(bool isEnabled, bool isTransparent) {
 		[dynamicPolygonPrimitiveIndices setObject:primitiveIdx forKey:key];
 	}
 	
+	MetalPolygon *previous = dynamicPolygons[key];
+	simd_float4x4 transformToPreviousPosition = (previous == nil) ? IDENTITY4x4 : fillOut([polygon transformToPreviousPosition:previous]);
+	dynamicPolygons[key] = polygon;
+
 	RayTracingData instanceData = {
 		.surface = polygon.surface,
+		.transformToPreviousPosition = transformToPreviousPosition,
 	};
 	for (int i = 0; i < polygon.vertexCount; i++) {
 		instanceData.uv[i] = polygon.uv[i];
@@ -245,9 +288,17 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	[wall eachTriangle:^(Triangle triangle) {
 		[self addDynamicTriangle:triangle];
 	}];
+	
+	int ID = wall.index * MetalWall_NumTypes + wall.type;
+	NSNumber *key = [NSNumber numberWithInt:ID];
+
+	MetalWall *previous = dynamicWalls[key];
+	simd_float4x4 transformToPreviousPosition = (previous == nil) ? IDENTITY4x4 : fillOut([wall transformToPreviousPosition:previous]);
+	dynamicWalls[key] = wall;
 
 	RayTracingData instanceData = {
 		.surface = wall.surface,
+		.transformToPreviousPosition = transformToPreviousPosition,
 	};
 	instanceData.uv[0] = wall.uv.columns[0];
 	instanceData.uv[1] = wall.uv.columns[1];
@@ -267,8 +318,16 @@ uint getMask(bool isEnabled, bool isTransparent) {
 		[self addDynamicTriangle:triangle];
 	}];
 
+	int ID = sprite.index;
+	NSNumber *key = [NSNumber numberWithInt:ID];
+
+	MetalSprite *previous = sprites[key];
+	simd_float4x4 transformToPreviousPosition = (previous == nil) ? IDENTITY4x4 : fillOut([sprite transformToPreviousPosition:previous]);
+	sprites[key] = sprite;
+	
 	RayTracingData instanceData = {
 		.surface = sprite.surface,
+		.transformToPreviousPosition = transformToPreviousPosition,
 	};
 	instanceData.uv[0] = sprite.uv.columns[0];
 	instanceData.uv[1] = sprite.uv.columns[1];
@@ -292,16 +351,9 @@ uint getMask(bool isEnabled, bool isTransparent) {
 		TriangleBatch *batch = [[TriangleBatch alloc] initWithTriangles:(staticTriangles + b)
 														  triangleCount:trianglesInBatch];
 		NSUInteger primitiveIdx = [staticIASManager addPrimitive:batch];
-		simd_float4x3 transform = {
-			.columns = {
-				{ 1.0, 0.0, 0.0 },
-				{ 0.0, 1.0, 0.0 },
-				{ 0.0, 0.0, 1.0 },
-				{ 0.0, 0.0, 0.0 },
-			}
-		};
+
 		[staticIASManager addInstanceOfPrimitive:primitiveIdx
-								   withTransform:transform
+								   withTransform:IDENTITY4x3
 									  instanceID:0
 											mask:getMask(true, false)];
 	}

@@ -228,6 +228,7 @@ typedef struct {
 	// Per-instance data can use more (up to MAXIMUM_VERTICES_PER_POLYGON).
 	simd_float2 uv[MAXIMUM_VERTICES_PER_POLYGON];
 	Surface surface;
+	matrix_float4x4 transformToPreviousPosition;
 } RayTracingData;
 
 typedef struct {

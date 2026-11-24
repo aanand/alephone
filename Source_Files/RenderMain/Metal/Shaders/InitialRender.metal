@@ -121,7 +121,13 @@ GBuffer castInitialRays(thread RayTracer &rayTracer,
 	output.depth = currentScreenPosition.z / currentScreenPosition.w;
 
 	{
-		float4 previousScreenPosition = transform(hitPoint, context.uniforms->previousCamera);
+		float3 previousWorldPosition;
+		if (initialHit.user_instance_id > 0) {
+			previousWorldPosition = (initialHitData->transformToPreviousPosition * float4(hitPoint, 1.0)).xyz;
+		} else {
+			previousWorldPosition = hitPoint;
+		}
+		float4 previousScreenPosition = transform(previousWorldPosition.xyz, context.uniforms->previousCamera);
 		
 		float2 currentXY = currentScreenPosition.xy / currentScreenPosition.w;
 		float2 previousXY = previousScreenPosition.xy / previousScreenPosition.w;

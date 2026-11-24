@@ -112,6 +112,7 @@ typedef enum {
 - (void) eachTriangle:(void (^)(Triangle triangle))callback;
 - (id<ASTrianglePrimitive>) primitiveForTextureIDs:(NSOrderedSet<NSString*>*)textureIDs;
 - (simd_float4x3) instanceTransform;
+- (simd_float4x3) transformToPreviousPosition:(MetalPolygon*)previous;
 - (simd_float4) tangent;
 
 @end
@@ -150,6 +151,7 @@ typedef enum {
 
 - (void) eachTriangle:(void (^)(Triangle triangle))callback;
 - (simd_float4x3) instanceTransform;
+- (simd_float4x3) transformToPreviousPosition:(MetalWall*)previous;
 - (simd_float4) tangent;
 
 @end
@@ -175,6 +177,7 @@ typedef enum {
 
 - (void) eachTriangle:(void (^)(Triangle triangle))callback;
 - (simd_float4x3) instanceTransform;
+- (simd_float4x3) transformToPreviousPosition:(MetalSprite*)previous;
 
 @end
 

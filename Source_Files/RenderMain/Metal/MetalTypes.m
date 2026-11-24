@@ -141,6 +141,17 @@ bool isValidTangent(simd_float4 t) {
 	};
 }
 
+- (simd_float4x3) transformToPreviousPosition:(MetalPolygon*)previous {
+	return (simd_float4x3){
+		.columns = {
+			{ 1.0, 0.0, 0.0 },
+			{ 0.0, 1.0, 0.0 },
+			{ 0.0, 0.0, 1.0 },
+			{ 0.0, 0.0, (float)(previous.height - _height) },
+		}
+	};
+}
+
 - (WorldVertex) getWorldVertexAtIndex:(NSUInteger)vertexIdx {
 	simd_int2 pos = _vertices[vertexIdx];
 	return (WorldVertex){
@@ -260,6 +271,28 @@ bool isValidTangent(simd_float4 t) {
 	};
 }
 
+- (simd_float4x3) transformToPreviousPosition:(MetalWall *)previous {
+	float deltaZ;
+	if (previous.top == _top && previous.bottom == _bottom) {
+		deltaZ = 0.0; // Shortcut if we haven't moved
+	} else if (_top == _bottom) {
+		deltaZ = 0.0; // Shortcut to avoid divide by zero
+	} else {
+		float m = (_uv.columns[1].y - _uv.columns[0].y) / (float)(_top - _bottom);
+		float c = _uv.columns[0].y - (m * _bottom);
+		deltaZ = previous.bottom - (previous.uv.columns[0].y - c) / m;
+	}
+	
+	return (simd_float4x3){
+		.columns = {
+			{ 1.0, 0.0,    0.0 },
+			{ 0.0, 1.0,    0.0 },
+			{ 0.0, 0.0,    1.0 },
+			{ 0.0, 0.0, deltaZ },
+		},
+	};
+}
+
 @end
 
 @implementation MetalSprite
@@ -308,6 +341,23 @@ bool isValidTangent(simd_float4 t) {
 			{ -w*sinTheta, w*cosTheta, 0.0                },
 			{         0.0,        0.0,   h                },
 			{           x,          y,   z + _rect.bottom },
+		}
+	};
+}
+
+// Only track the movement of sprites, not their rotation or resizing.
+// Rotation causes minimal shift, and resizing is accompanied by a change of texture, so there's not much point in tracking it.
+- (simd_float4x3)transformToPreviousPosition:(MetalSprite *)previous {
+	float dx = previous.position.x - _position.x;
+	float dy = previous.position.y - _position.y;
+	float dz = (previous.position.z + previous.rect.bottom) - (_position.z + _rect.bottom);
+	
+	return (simd_float4x3){
+		.columns = {
+			{ 1.0, 0.0, 0.0 },
+			{ 0.0, 1.0, 0.0 },
+			{ 0.0, 0.0, 1.0 },
+			{  dx,  dy,  dz },
 		}
 	};
 }
