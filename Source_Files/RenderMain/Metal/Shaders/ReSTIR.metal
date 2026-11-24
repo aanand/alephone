@@ -15,13 +15,13 @@ using namespace metal;
 #include "Sampling.h"
 #include "RayTracer.h"
 
-constant float M_CAP_TEMPORAL = 3.0;
+constant float M_CAP_TEMPORAL = 30.0;
 constant float M_CAP_SPATIAL = 500.0;
 
 constant int SPATIAL_N = 4;
 constant int SPATIAL_R = 16;
 
-constant float REUSE_DEPTH_CHANGE_MAXIMUM = 0.3;  // Maximum fractional depth difference
+constant float REUSE_DEPTH_CHANGE_MAXIMUM = 0.1;  // Maximum fractional depth difference
 
 Reservoir newReservoir() {
 	Reservoir r;
@@ -189,14 +189,13 @@ Reservoir createInitialReservoir(Sample initialSample) {
 	return r;
 }
 
-bool acceptReuse(uint2 xy, thread ReSTIRContext &context) {
-	float prevDepth = 1.0 / (1.0 - context.depthData->read(xy).r);
-	float currDepth = 1.0 / (1.0 - context.depthData->read(context.tid).r);
-	float relativeDepthChange = abs((currDepth-prevDepth)/prevDepth);
+bool acceptReuse(float3 p1, float3 p2, thread ReSTIRContext &context) {
+	float3 origin = float3(context.uniforms->camera.origin);
+	float d1 = distance(origin, p1);
+	float d2 = distance(origin, p2);
+	float relativeDepthChange = abs((d2-d1)/d1);
 	
-	if (relativeDepthChange > REUSE_DEPTH_CHANGE_MAXIMUM) return false;
-	
-	return true;
+	return (relativeDepthChange <= REUSE_DEPTH_CHANGE_MAXIMUM);
 }
 
 Reservoir reuseTemporalSample(thread Reservoir &r,
@@ -213,10 +212,11 @@ Reservoir reuseTemporalSample(thread Reservoir &r,
 
 	uint2 prevXY = uint2(prevX, prevY);
 	
-	if (!acceptReuse(prevXY, context)) return r;
-
 	uint32_t previousPixelIndex = getPixelIndex(prevXY, context.uniforms);
 	Reservoir p = context.previousReservoirs[previousPixelIndex];
+
+	if (!acceptReuse(p.sample.xV, r.sample.xV, context)) return r;
+
 	p.M = min(p.M, M_CAP_TEMPORAL);
 	r = combineReservoirs(r, p, seed);
 	r.M = min(r.M, M_CAP_TEMPORAL);
@@ -245,12 +245,13 @@ Reservoir reuseSpatialSamples(thread Reservoir &r,
 		}
 		
 		uint2 xy = uint2(x, y);
-		if (!acceptReuse(xy, context)) {
-			continue;
-		}
-		
 		uint32_t neighborIndex = getPixelIndex(xy, context.uniforms);
 		Reservoir n = context.previousReservoirs[neighborIndex];
+
+		if (!acceptReuse(n.sample.xV, r.sample.xV, context)) {
+			continue;
+		}
+
 		if (getTargetPDF(n.sample) > 0.0) {
 			spatialReservoir = combineReservoirs(spatialReservoir, n, seed);
 		}

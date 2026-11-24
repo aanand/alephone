@@ -28,6 +28,21 @@ inline float radians(float degrees) {
 	return degrees * 8.0 * atan(1.0) / 360.0;
 }
 
+// Reorient a world-space position to Metal-space.
+// At pitch=0 and yaw=0, world +X is depth, world +Y is right, and world +Z is up.
+// 1024 world-space units = 1 Metal-space unit.
+inline float3 worldSpaceToMetalSpace(float3 worldPosition) {
+	return float3(worldPosition.y, worldPosition.z, worldPosition.x) / 1024.0;
+}
+
+inline float4 worldSpaceToClipSpace(float3 worldPosition, Camera camera) {
+	float4 result = float4(worldSpaceToMetalSpace(worldPosition - float3(camera.origin)), 1.0);
+	result = camera.yawMat * result;
+	result = camera.pitchMat * result;
+	result = camera.perspectiveMat * result;
+	return result;
+}
+
 // Screen position in [0, 1], with positive Y = down
 inline float2 getScreenPosition(uint2 tid, constant Uniforms &uniforms) {
 	float2 deltaXY = float2(1.0) / float2(uniforms.resolution);

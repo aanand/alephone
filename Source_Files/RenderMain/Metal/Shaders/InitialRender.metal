@@ -13,21 +13,6 @@ using namespace metal;
 #include "Utils.h"
 
 
-// Reorient a world-space position to view-space.
-// At pitch=0 and yaw=0, world +X is depth, world +Y is left (or... right? check this), and world +Z is up.
-// 1024 world-space units = 1 view-space unit.
-float3 fromWorldSpace(float3 worldPosition) {
-	return float3(worldPosition.y, worldPosition.z, worldPosition.x) / 1024.0;
-}
-
-float4 transform(float3 worldPosition, Camera camera) {
-	float4 result = float4(fromWorldSpace(worldPosition - float3(camera.origin)), 1.0);
-	result = camera.yawMat * result;
-	result = camera.pitchMat * result;
-	result = camera.perspectiveMat * result;
-	return result;
-}
-
 float3 projectNormal(float3 texelNormal, float3 surfaceNormal, float4 surfaceTangent) {
 	float3 T = normalize(surfaceTangent.xyz);
 	float3 N = normalize(surfaceNormal);
@@ -117,7 +102,7 @@ GBuffer castInitialRays(thread RayTracer &rayTracer,
 	
 	output.specularAlbedo = float3(getSpecularContribution(direction, normal, initialHitData->surface.material));
 
-	float4 currentScreenPosition = transform(hitPoint, context.uniforms->camera);
+	float4 currentScreenPosition = worldSpaceToClipSpace(hitPoint, context.uniforms->camera);
 	output.depth = currentScreenPosition.z / currentScreenPosition.w;
 
 	{
@@ -127,11 +112,12 @@ GBuffer castInitialRays(thread RayTracer &rayTracer,
 		} else {
 			previousWorldPosition = hitPoint;
 		}
-		float4 previousScreenPosition = transform(previousWorldPosition.xyz, context.uniforms->previousCamera);
+		float4 previousScreenPosition = worldSpaceToClipSpace(previousWorldPosition.xyz, context.uniforms->previousCamera);
 		
 		float2 currentXY = currentScreenPosition.xy / currentScreenPosition.w;
 		float2 previousXY = previousScreenPosition.xy / previousScreenPosition.w;
 		float2 motion = (previousXY - currentXY) * float2(context.uniforms->resolution) * float2(0.5, -0.5);
+//		motion -= (context.uniforms->previousCamera.jitter - context.uniforms->camera.jitter);
 		output.motion = motion;
 	}
 
