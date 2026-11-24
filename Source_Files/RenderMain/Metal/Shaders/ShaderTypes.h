@@ -44,6 +44,8 @@ enum {
 	DiffuseKernelIntersectionFunctionTableIndex,
 	DiffuseKernelUniformsIndex,
 	DiffuseKernelPerInstanceDataIndex,
+	DiffuseKernelAlbedoTexturesIndex,
+	DiffuseKernelNormalMapsIndex,
 	DiffuseKernelEmissionMapsIndex,
 	DiffuseKernelLightSourcesIndex,
 	DiffuseKernelPreviousReservoirIndex,
@@ -52,9 +54,6 @@ enum {
 };
 
 enum {
-	DiffuseKernelAlbedoTextureIndex,
-	DiffuseKernelNormalTextureIndex,
-	DiffuseKernelDepthTextureIndex,
 	DiffuseKernelMotionTextureIndex,
 	DiffuseKernelOutImageIndex,
 	DiffuseKernel_NumTextures,

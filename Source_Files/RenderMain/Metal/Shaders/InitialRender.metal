@@ -13,14 +13,6 @@ using namespace metal;
 #include "Utils.h"
 
 
-float3 projectNormal(float3 texelNormal, float3 surfaceNormal, float4 surfaceTangent) {
-	float3 T = normalize(surfaceTangent.xyz);
-	float3 N = normalize(surfaceNormal);
-	float3 B = cross(T, N) * surfaceTangent.w;
-	float3x3 TBN = float3x3(T, B, N);
-	return normalize(TBN * texelNormal);
-}
-
 struct InitialRenderContext {
 	constant Uniforms *uniforms;
 	constant TextureArgs *albedoTextures;
@@ -62,17 +54,9 @@ GBuffer castInitialRays(thread RayTracer &rayTracer,
 
 	float3 hitPoint = origin + direction * initialHit.distance;
 	float2 initialHitUV = getUV(initialHit, initialHitData);
-	sampler initialHitSampler = getSampler(initialHitData);
 
-	float3 normal;
-
-	if (initialHitData->surface.textureIndex > 0) {
-		float3 texelNormal = context.normalMaps->textures[initialHitData->surface.textureIndex].sample(initialHitSampler, initialHitUV).xyz * 2.0 - 1.0;
-		float3 surfaceNormal = initialHitData->surface.normal;
-		float4 surfaceTangent = initialHitData->surface.tangent;
-		normal = (length(surfaceTangent.xyz) > 0.0) ? projectNormal(texelNormal, surfaceNormal, surfaceTangent) : surfaceNormal;
-		output.normal = normal;
-	}
+	float3 normal = getNormal(initialHitUV, initialHitData, context.normalMaps);
+	output.normal = normal;
 	
 	if (initialHitData->surface.material.isRefractive) {
 		float3 refractedDirection = getRefractedDirection(direction, normal, initialHitData);
@@ -87,17 +71,10 @@ GBuffer castInitialRays(thread RayTracer &rayTracer,
 			return output;
 		}
 		
-		if (refractedData->surface.textureIndex > 0) {
-			float2 refractedHitUV = getUV(refractedHit, refractedData);
-			sampler refractedSampler = getSampler(refractedData);
-			float3 albedo = context.albedoTextures->textures[refractedData->surface.textureIndex].sample(refractedSampler, refractedHitUV).rgb;
-			output.diffuseAlbedo = albedo;
-		}
+		float2 refractedHitUV = getUV(refractedHit, refractedData);
+		output.diffuseAlbedo = getAlbedo(refractedHitUV, refractedData, context.albedoTextures);
 	} else {
-		if (initialHitData->surface.textureIndex > 0) {
-			float3 albedo = context.albedoTextures->textures[initialHitData->surface.textureIndex].sample(initialHitSampler, initialHitUV).rgb;
-			output.diffuseAlbedo = albedo;
-		}
+		output.diffuseAlbedo = getAlbedo(initialHitUV, initialHitData, context.albedoTextures);
 	}
 	
 	output.specularAlbedo = float3(getSpecularContribution(direction, normal, initialHitData->surface.material));

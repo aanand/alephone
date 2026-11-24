@@ -1,9 +1,12 @@
 //
-//  RayTracer.metal
+//  RayTracer.h
 //  libalephone
 //
 //  Created by Aanand Prasad on 11/11/2026.
 //
+
+#ifndef RayTracer_h
+#define RayTracer_h
 
 #include <metal_stdlib>
 using namespace metal;
@@ -100,3 +103,27 @@ inline float3 getEmission(RayTracingResult intersection,
 	return float3(0.0);
 }
 
+inline float3 getNormal(float2 uv, const device RayTracingData *hitData, constant TextureArgs *normalMaps) {
+	if (hitData->surface.textureIndex == 0) {
+		return float3(0.0);
+	}
+
+	sampler sam = getSampler(hitData);
+	float3 texelNormal = normalMaps->textures[hitData->surface.textureIndex].sample(sam, uv).xyz * 2.0 - 1.0;
+	float3 surfaceNormal = hitData->surface.normal;
+	float4 surfaceTangent = hitData->surface.tangent;
+	if (length(surfaceTangent.xyz) <= 0.0) return surfaceNormal;
+	
+	return projectNormal(texelNormal, surfaceNormal, surfaceTangent);
+}
+
+inline float3 getAlbedo(float2 uv, const device RayTracingData *hitData, constant TextureArgs *albedoTextures) {
+	if (hitData->surface.textureIndex == 0) {
+		return float3(0.0);
+	}
+
+	sampler sam = getSampler(hitData);
+	return albedoTextures->textures[hitData->surface.textureIndex].sample(sam, uv).rgb;
+}
+
+#endif

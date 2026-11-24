@@ -168,4 +168,12 @@ inline sampler getSampler(const device RayTracingData *data) {
 		sampler(mag_filter::nearest, min_filter::linear, address::repeat);
 }
 
+inline float3 projectNormal(float3 texelNormal, float3 surfaceNormal, float4 surfaceTangent) {
+	float3 T = normalize(surfaceTangent.xyz);
+	float3 N = normalize(surfaceNormal);
+	float3 B = cross(T, N) * surfaceTangent.w;
+	float3x3 TBN = float3x3(T, B, N);
+	return normalize(TBN * texelNormal);
+}
+
 #endif /* Utils_h */

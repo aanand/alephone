@@ -96,13 +96,12 @@ Reservoir combineReservoirs(Reservoir r1, Reservoir r2, thread float &seed) {
 
 struct ReSTIRContext {
 	constant Uniforms *uniforms;
+	constant TextureArgs *albedoTextures;
+	constant TextureArgs *normalMaps;
 	constant TextureArgs *emissionMaps;
 	constant LightSource *lightSources;
 	constant Reservoir *previousReservoirs;
 	device Reservoir *currentReservoirs;
-	thread texture2d<float> *albedoBuffer;
-	thread texture2d<float> *normalBuffer;
-	thread texture2d<float> *depthData;
 	thread texture2d<float> *motionData;
 	uint2 tid;
 	bool useReSTIR;
@@ -330,8 +329,11 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 		return directEmission;
 	}
 	
+	float2 initialHitUV = getUV(initialRayResult, initialHitData);
+	float3 albedo = 1.0;
+
 	float3 xV = origin + (direction * initialRayResult.distance);
-	float3 nV = context.normalBuffer->read(context.tid).xyz;
+	float3 nV = getNormal(initialHitUV, initialHitData, context.normalMaps);
 
 	float3 specularComponent = collectSpecularSample(xV, nV, direction, initialHitData, rayTracer, context);
 
@@ -347,6 +349,7 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 		if (refractedHit.type != intersection_type::none) {
 			const device RayTracingData *refractedData = getData(refractedHit, rayTracer);
 			if (!refractedData->surface.material.isLandscape) {
+				albedo = getAlbedo(getUV(refractedHit, refractedData), refractedData, context.albedoTextures);
 				xV += refractedDirection * refractedHit.distance;
 				nV = refractedData->surface.normal;
 				
@@ -355,11 +358,12 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 				}
 			}
 		}
+	} else if (context.uniforms->fullPathTracing) {
+		albedo = getAlbedo(initialHitUV, initialHitData, context.albedoTextures);
 	}
 	
 	float3 playerLightEmission = samplePlayerLightEmission(xV, nV, rayTracer, context);
-	
-	float3 albedo = context.uniforms->fullPathTracing ? context.albedoBuffer->read(context.tid).rgb : 1.0;
+
 	float3 diffuseComponent = diffuseReSTIR(xV, nV, albedo, rayTracer, context, seed);
 
 	float3 result = directEmission + specularComponent + (playerLightEmission * albedo) + diffuseComponent;
@@ -369,14 +373,13 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 }
 
 kernel void reSTIR(texture2d<float, access::write>                        outImage                  [[ texture(DiffuseKernelOutImageIndex)                 ]],
-				   texture2d<float>                                       albedoBuffer              [[ texture(DiffuseKernelAlbedoTextureIndex)            ]],
-				   texture2d<float>                                       normalBuffer              [[ texture(DiffuseKernelNormalTextureIndex)            ]],
-				   texture2d<float>                                       depthData                 [[ texture(DiffuseKernelDepthTextureIndex)             ]],
 				   texture2d<float>                                       motionData                [[ texture(DiffuseKernelMotionTextureIndex)            ]],
 				   instance_acceleration_structure                        accelerationStructure     [[ buffer(DiffuseKernelAccelerationStructureIndex)     ]],
 				   intersection_function_table<triangle_data, instancing> intersectionFunctionTable [[ buffer(DiffuseKernelIntersectionFunctionTableIndex) ]],
 				   constant Uniforms                                     &uniforms                  [[ buffer(DiffuseKernelUniformsIndex)                  ]],
 				   const device RayTracingData                           *perInstanceData           [[ buffer(DiffuseKernelPerInstanceDataIndex)           ]],
+				   constant TextureArgs                                  &albedoTextures            [[ buffer(DiffuseKernelAlbedoTexturesIndex)            ]],
+				   constant TextureArgs                                  &normalMaps                [[ buffer(DiffuseKernelNormalMapsIndex)                ]],
 				   constant TextureArgs                                  &emissionMaps              [[ buffer(DiffuseKernelEmissionMapsIndex)              ]],
 				   constant LightSource                                  &lightSources              [[ buffer(DiffuseKernelLightSourcesIndex)              ]],
 				   constant Reservoir                                    *previousReservoirs        [[ buffer(DiffuseKernelPreviousReservoirIndex)         ]],
@@ -398,13 +401,12 @@ kernel void reSTIR(texture2d<float, access::write>                        outIma
 	
 	ReSTIRContext context = {
 		.uniforms = &uniforms,
+		.albedoTextures = &albedoTextures,
+		.normalMaps = &normalMaps,
 		.emissionMaps = &emissionMaps,
 		.lightSources = &lightSources,
 		.previousReservoirs = previousReservoirs,
 		.currentReservoirs = currentReservoirs,
-		.albedoBuffer = &albedoBuffer,
-		.normalBuffer = &normalBuffer,
-		.depthData = &depthData,
 		.motionData = &motionData,
 		.tid = tid,
 		.useReSTIR = true,

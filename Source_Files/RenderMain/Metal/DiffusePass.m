@@ -15,6 +15,8 @@
 	id<MTLIntersectionFunctionTable> intersectionFunctionTable;
 
 	MetalArgumentPair *albedoTextures;
+	MetalArgumentPair *albedoTexturesForAlphaTest;
+	MetalArgumentPair *normalMaps;
 	MetalArgumentPair *emissionMaps;
 
 	id<MTLBuffer> reservoirBufferA;
@@ -53,12 +55,6 @@
 	[_residencySet addAllocation:_geometryManager.perInstanceDataBuffer];
 	[_residencySet addAllocation:_geometryManager.topLevelIAS];
 	
-	NSAssert(_initialRender.diffuseAlbedoTexture != nil, @"diffuseAlbedoTexture is not set");
-	[_residencySet addAllocation:_initialRender.diffuseAlbedoTexture];
-	NSAssert(_initialRender.normalTexture != nil, @"normalTexture is not set");
-	[_residencySet addAllocation:_initialRender.normalTexture];
-	NSAssert(_initialRender.depthTexture != nil, @"depthTexture is not set");
-	[_residencySet addAllocation:_initialRender.depthTexture];
 	NSAssert(_initialRender.motionTexture != nil, @"motionTexture is not set");
 	[_residencySet addAllocation:_initialRender.motionTexture];
 
@@ -95,6 +91,16 @@
 	NSError *error;
 	id<MTLFunction> function = [_pipeline.defaultLibrary newFunctionWithName:@"reSTIR"];
 	
+	albedoTextures = [_pipeline argumentPairWithFunction:function
+											 bufferIndex:DiffuseKernelAlbedoTexturesIndex
+												   label:@"DiffusePass.albedoTextures"
+											residencySet:_residencySet];
+
+	normalMaps = [_pipeline argumentPairWithFunction:function
+										 bufferIndex:DiffuseKernelNormalMapsIndex
+											   label:@"DiffusePass.normalMaps"
+										residencySet:_residencySet];
+
 	emissionMaps = [_pipeline argumentPairWithFunction:function
 										   bufferIndex:DiffuseKernelEmissionMapsIndex
 												 label:@"DiffusePass.emissionMaps"
@@ -105,10 +111,10 @@
 		return false;
 	}
 
-	albedoTextures = [_pipeline argumentPairWithFunction:intersectionFunction
-											 bufferIndex:AlphaTestAlbedoTexturesIndex
-												   label:@"DiffusePass.AlphaTest.albedoTextures"
-											residencySet:_residencySet];
+	albedoTexturesForAlphaTest = [_pipeline argumentPairWithFunction:intersectionFunction
+														 bufferIndex:AlphaTestAlbedoTexturesIndex
+															   label:@"DiffusePass.AlphaTest.albedoTextures"
+														residencySet:_residencySet];
 
 	pipelineState = [_pipeline computePipelineWithFunction:function
 									  intersectionFunction:intersectionFunction
@@ -147,12 +153,16 @@
 	for (NSUInteger i = 0; i < _textureManager.textureIDs.count; i++) {
 		NSString *textureID = _textureManager.textureIDs[i];
 		id<MTLTexture> albedoTexture = _textureManager.albedoTextures[textureID];
+		id<MTLTexture> normalMap = _textureManager.normalMaps[textureID];
 		id<MTLTexture> emissionMap = _textureManager.emissionMaps[textureID];
 
 		[albedoTextures.argumentEncoder setTexture:albedoTexture atIndex:i];
+		[albedoTexturesForAlphaTest.argumentEncoder setTexture:albedoTexture atIndex:i];
+		[normalMaps.argumentEncoder setTexture:normalMap atIndex:i];
 		[emissionMaps.argumentEncoder setTexture:emissionMap atIndex:i];
 
 		[_residencySet addAllocation:albedoTexture];
+		[_residencySet addAllocation:normalMap];
 		[_residencySet addAllocation:emissionMap];
 	}
 
@@ -177,11 +187,13 @@
 	[argumentTable setResource:_geometryManager.topLevelIAS.gpuResourceID atBufferIndex:DiffuseKernelAccelerationStructureIndex];
 	
 	[intersectionFunctionTable setBuffer:_geometryManager.perInstanceDataBuffer offset:0 atIndex:AlphaTestPerInstanceDataIndex];
-	[intersectionFunctionTable setBuffer:albedoTextures.argumentBuffer offset:0 atIndex:AlphaTestAlbedoTexturesIndex];
+	[intersectionFunctionTable setBuffer:albedoTexturesForAlphaTest.argumentBuffer offset:0 atIndex:AlphaTestAlbedoTexturesIndex];
 	[argumentTable setResource:intersectionFunctionTable.gpuResourceID atBufferIndex:DiffuseKernelIntersectionFunctionTableIndex];
 
 	[argumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:DiffuseKernelUniformsIndex];
 	[argumentTable setAddress:_geometryManager.perInstanceDataBuffer.gpuAddress atIndex:DiffuseKernelPerInstanceDataIndex];
+	[argumentTable setAddress:albedoTextures.argumentBuffer.gpuAddress atIndex:DiffuseKernelAlbedoTexturesIndex];
+	[argumentTable setAddress:normalMaps.argumentBuffer.gpuAddress atIndex:DiffuseKernelNormalMapsIndex];
 	[argumentTable setAddress:emissionMaps.argumentBuffer.gpuAddress atIndex:DiffuseKernelEmissionMapsIndex];
 	[argumentTable setAddress:lightSourcesBuffer.gpuAddress atIndex:DiffuseKernelLightSourcesIndex];
 
@@ -193,9 +205,6 @@
 		[argumentTable setAddress:reservoirBufferA.gpuAddress atIndex:DiffuseKernelCurrentReservoirIndex];
 	}
 
-	[argumentTable setTexture:_initialRender.diffuseAlbedoTexture.gpuResourceID atIndex:DiffuseKernelAlbedoTextureIndex];
-	[argumentTable setTexture:_initialRender.normalTexture.gpuResourceID atIndex:DiffuseKernelNormalTextureIndex];
-	[argumentTable setTexture:_initialRender.depthTexture.gpuResourceID atIndex:DiffuseKernelDepthTextureIndex];
 	[argumentTable setTexture:_initialRender.motionTexture.gpuResourceID atIndex:DiffuseKernelMotionTextureIndex];
 	[argumentTable setTexture:_outputTexture.gpuResourceID atIndex:DiffuseKernelOutImageIndex];
 	[encoder setArgumentTable:argumentTable];
