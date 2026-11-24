@@ -61,22 +61,6 @@ enum {
 };
 
 enum {
-	SpecularKernelAccelerationStructureIndex,
-	SpecularKernelIntersectionFunctionTableIndex,
-	SpecularKernelUniformsIndex,
-	SpecularKernelPerInstanceDataIndex,
-	SpecularKernelEmissionMapsIndex,
-	SpecularKernelLightSourcesIndex,
-	SpecularKernel_NumBuffers,
-};
-
-enum {
-	SpecularKernelNormalTextureIndex,
-	SpecularKernelOutImageIndex,
-	SpecularKernel_NumTextures,
-};
-
-enum {
 	DenoisePassUniformsIndex,
 	DenoisePassConfigIndex,
 	DenoisePass_NumBuffers,
