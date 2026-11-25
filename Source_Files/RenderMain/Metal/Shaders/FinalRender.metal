@@ -37,13 +37,7 @@ finalRenderFragmentShader(ScreenFillingQuadVertex in [[stage_in]],
 //		return float4(motion * 0.5 + 0.5, 0.0, 1.0);
 //	}
 
-	float4 color;
-
-	if (uniforms.fullPathTracing) {
-		color = rayTracingTex.sample(nearest, in.uv);
-	} else {
-		color = albedoTex.sample(nearest, in.uv) * rayTracingTex.sample(nearest, in.uv);
-	}
+	float4 color = rayTracingTex.sample(nearest, in.uv);
 	
 	if (toneMap) {
 		color = float4(ToneMapACES(color.rgb), 1.0);

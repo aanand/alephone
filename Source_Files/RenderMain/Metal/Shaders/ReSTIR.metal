@@ -358,7 +358,7 @@ float3 rayTrace(float3 origin, float3 direction, thread RayTracer &rayTracer, th
 				}
 			}
 		}
-	} else if (context.uniforms->fullPathTracing) {
+	} else {
 		albedo = getAlbedo(initialHitUV, initialHitData, context.albedoTextures);
 	}
 	

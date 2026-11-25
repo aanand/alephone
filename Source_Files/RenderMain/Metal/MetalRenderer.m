@@ -32,7 +32,6 @@
 #include "Utils.h"
 #include "Common.h"
 
-const bool FULL_PATH_TRACING = true;
 const PostProcessingType POST_PROCESSING_TYPE = NoPostProcessing;
 
 API_AVAILABLE(macos(26.0))
@@ -296,7 +295,6 @@ API_AVAILABLE(macos(26.0))
 	camera = _view.camera;
 	
 	Uniforms uniforms;
-	uniforms.fullPathTracing = FULL_PATH_TRACING;
 	uniforms.resolution = _view.viewportSize;
 	uniforms.frameNumber = _view.frameNumber;
 	uniforms.camera = camera;
