@@ -12,6 +12,9 @@
 	id<MTLRenderPipelineState> pipelineState;
 	id<MTL4ArgumentTable> fragmentArgumentTable;
 	id<MTLTexture> hudTexture;
+
+	NSArray<id<MTLTexture>> *worldTextures;
+	uint8 worldTextureIndex;
 }
 
 -(void)dealloc {
@@ -53,14 +56,34 @@
 	NSAssert(_uniformsBuffer != nil, @"uniformsBuffer is not set");
 	[_residencySet addAllocation:_uniformsBuffer];
 
-	[_residencySet addAllocation:_diffuseAlbedoTexture];
-	[_residencySet addAllocation:_rayTracingOutputTexture];
-	[_residencySet addAllocation:_postProcessingScratchTexture];
-	[_residencySet addAllocation:_postProcessingOutputTexture];
+	NSArray<id<MTLTexture>> *baseTextures = @[
+		_diffusePass.outputTexture,
+		_initialRender.diffuseAlbedoTexture,
+		_initialRender.specularAlbedoTexture,
+		_initialRender.depthTexture,
+		_initialRender.normalTexture,
+		_initialRender.motionTexture,
+	];
+	
+	if (_postProcessingType == NoPostProcessing) {
+		worldTextures = baseTextures;
+	} else {
+		worldTextures = [@[_postProcessor.outputTexture] arrayByAddingObjectsFromArray:baseTextures];
+	}
+	
+	worldTextureIndex = 0;
+
+	for (id<MTLTexture> texture in worldTextures) {
+		[_residencySet addAllocation:texture];
+	}
 
 	[_residencySet commit];
 	
 	return true;
+}
+
+-(void)cycleDebugView {
+	worldTextureIndex = (worldTextureIndex + 1) % worldTextures.count;
 }
 
 -(id<MTLTexture>)HUDTexture {
@@ -94,11 +117,8 @@
 	[encoder setRenderPipelineState:pipelineState];
 	[encoder setViewport:[_view getViewportWithPixelScaling:YES]];
 
-	id<MTLTexture> processedOutput = (_postProcessingType == NoPostProcessing) ? _rayTracingOutputTexture : _postProcessingOutputTexture;
-
 	[fragmentArgumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:FinalRenderFragmentShaderUniformsIndex];
-	[fragmentArgumentTable setTexture:_diffuseAlbedoTexture.gpuResourceID atIndex:FinalRenderFragmentShaderAlbedoTextureIndex];
-	[fragmentArgumentTable setTexture:processedOutput.gpuResourceID atIndex:FinalRenderFragmentShaderRayTracingTextureIndex];
+	[fragmentArgumentTable setTexture:worldTextures[worldTextureIndex].gpuResourceID atIndex:FinalRenderFragmentShaderWorldTextureIndex];
 	[fragmentArgumentTable setTexture:hudTexture.gpuResourceID atIndex:FinalRenderFragmentShaderHUDTextureIndex];
 	[encoder setArgumentTable:fragmentArgumentTable atStages:MTLRenderStageFragment];
 	[encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];

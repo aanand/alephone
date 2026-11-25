@@ -10,6 +10,9 @@
 
 #import "MetalPipeline.h"
 #import "View.h"
+#import "InitialRender.h"
+#import "DiffusePass.h"
+#import "PostProcessor.h"
 #import "Common.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -20,14 +23,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic) MetalPipeline *pipeline;
 @property (nonatomic) View *view;
+@property (nonatomic) InitialRender *initialRender;
+@property (nonatomic) DiffusePass *diffusePass;
+@property (nonatomic) PostProcessor *postProcessor;
 @property (nonatomic, assign) PostProcessingType postProcessingType;
 
 // Inputs
 
-@property (nonatomic) id<MTLTexture> diffuseAlbedoTexture;
-@property (nonatomic) id<MTLTexture> rayTracingOutputTexture;
-@property (nonatomic) id<MTLTexture> postProcessingScratchTexture;
-@property (nonatomic) id<MTLTexture> postProcessingOutputTexture;
 @property (nonatomic) id<MTLBuffer> uniformsBuffer;
 
 @property (nonatomic) NSArray<id<MTLFence>>* fencesToAwait;
@@ -43,6 +45,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (id<MTLTexture>)HUDTexture;
 - (void) setHUDTexture:(id<MTLTexture>)hudTexture;
 - (void) encodeToOutputTexture:(id<MTLTexture>)outputTexture;
+- (void) cycleDebugView;
 
 @end
 

@@ -32,7 +32,7 @@
 #include "Utils.h"
 #include "Common.h"
 
-const PostProcessingType POST_PROCESSING_TYPE = NoPostProcessing;
+const PostProcessingType POST_PROCESSING_TYPE = TemporalDenoisedUpscale;
 
 API_AVAILABLE(macos(26.0))
 @implementation MetalRenderer
@@ -157,11 +157,10 @@ API_AVAILABLE(macos(26.0))
 	finalRender = [[FinalRender alloc] init];
 	finalRender.pipeline = pipeline;
 	finalRender.view = _view;
+	finalRender.initialRender = initialRender;
+	finalRender.diffusePass = diffusePass;
+	finalRender.postProcessor = postProcessor;
 	finalRender.postProcessingType = POST_PROCESSING_TYPE;
-	finalRender.diffuseAlbedoTexture = initialRender.diffuseAlbedoTexture;
-	finalRender.rayTracingOutputTexture = diffusePass.outputTexture;
-	finalRender.postProcessingScratchTexture = postProcessor.scratchTexture;
-	finalRender.postProcessingOutputTexture = postProcessor.outputTexture;
 	finalRender.uniformsBuffer = uniformsBuffer;
 	
 	if (![finalRender compileForPixelFormat:metalLayer.pixelFormat]) {
@@ -273,6 +272,10 @@ API_AVAILABLE(macos(26.0))
 
 - (void)renderLoadingScreenWithProgress:(float)progress {
 	[loadingScreen renderToDrawable:[metalLayer nextDrawable] progress:progress];
+}
+
+-(void)cycleDebugView {
+	[finalRender cycleDebugView];
 }
 
 - (void) begin {

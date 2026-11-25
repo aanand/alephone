@@ -25,8 +25,7 @@ static float3 ToneMapACES(float3 x)
 fragment float4
 finalRenderFragmentShader(ScreenFillingQuadVertex in [[stage_in]],
 						  constant Uniforms &uniforms [[ buffer(FinalRenderFragmentShaderUniformsIndex) ]],
-						  texture2d<float> albedoTex [[ texture(FinalRenderFragmentShaderAlbedoTextureIndex) ]],
-						  texture2d<float> rayTracingTex [[ texture(FinalRenderFragmentShaderRayTracingTextureIndex) ]],
+						  texture2d<float> worldTex [[ texture(FinalRenderFragmentShaderWorldTextureIndex) ]],
 						  texture2d<float> hudTex [[ texture(FinalRenderFragmentShaderHUDTextureIndex) ]])
 {
 	constexpr sampler nearest(min_filter::nearest, mag_filter::nearest, mip_filter::none);
@@ -37,7 +36,7 @@ finalRenderFragmentShader(ScreenFillingQuadVertex in [[stage_in]],
 //		return float4(motion * 0.5 + 0.5, 0.0, 1.0);
 //	}
 
-	float4 color = rayTracingTex.sample(nearest, in.uv);
+	float4 color = worldTex.sample(nearest, in.uv);
 	
 	if (toneMap) {
 		color = float4(ToneMapACES(color.rgb), 1.0);

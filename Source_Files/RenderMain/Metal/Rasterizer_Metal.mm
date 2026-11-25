@@ -30,8 +30,10 @@
 
 #include <simd/simd.h>
 
-#define FLASHLIGHT_HOTKEY 11
-#define FLASHLIGHT_HOTKEY_FRAME_DECAY 10
+#define HOTKEY_DEBUG_RENDER 10
+#define HOTKEY_FLASHLIGHT 11
+
+#define HOTKEY_FRAME_DECAY 10
 
 API_AVAILABLE(macos(26.0))
 MetalRenderer *renderer;
@@ -41,7 +43,7 @@ int16 lastLoadedLevelNumber = -1;
 float *lightSourceIntensities;
 
 bool isFlashlightOn = false;
-uint framesSinceFlashlightToggled = 0;
+uint framesSinceHotkeyPressed = 0;
 
 const float flashlightIntensity = 5.0;
 
@@ -88,7 +90,7 @@ bool Metal_InitializeForWindow(SDL_Window* window, int width, int height) {
 		lastLoadedLevelNumber = -1;
 		
 		isFlashlightOn = false;
-		framesSinceFlashlightToggled = 0;
+		framesSinceHotkeyPressed = 0;
 
 		logWarning("Initialized MetalRenderer");
 		return true;
@@ -226,15 +228,19 @@ bool shouldMarkVisible(short polyIdx) {
 void Rasterizer_Metal_Class::SetView(view_data &ViewData) {
 	view = &ViewData;
 
-	if (current_player_index != NONE) {
+	if (current_player_index != NONE && framesSinceHotkeyPressed <= 0) {
 		player_data *player = get_player_data(current_player_index);
-		if (player->hotkey == FLASHLIGHT_HOTKEY && framesSinceFlashlightToggled <= 0) {
+		if (player->hotkey == HOTKEY_DEBUG_RENDER) {
+			[renderer cycleDebugView];
+			framesSinceHotkeyPressed = HOTKEY_FRAME_DECAY;
+		}
+		if (player->hotkey == HOTKEY_FLASHLIGHT) {
 			isFlashlightOn = !isFlashlightOn;
-			framesSinceFlashlightToggled = FLASHLIGHT_HOTKEY_FRAME_DECAY;
+			framesSinceHotkeyPressed = HOTKEY_FRAME_DECAY;
 		}
 	}
-	if (framesSinceFlashlightToggled > 0) {
-		framesSinceFlashlightToggled--;
+	if (framesSinceHotkeyPressed > 0) {
+		framesSinceHotkeyPressed--;
 	}
 	
 	float weaponFlare = PIN(view->maximum_depth_intensity - NATURAL_LIGHT_INTENSITY, 0, FIXED_ONE)/float(FIXED_ONE);

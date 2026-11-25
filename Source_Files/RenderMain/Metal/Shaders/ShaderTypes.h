@@ -96,9 +96,7 @@ enum {
 };
 
 enum {
-	FinalRenderFragmentShaderAlbedoTextureIndex,
-	FinalRenderFragmentShaderRayTracingTextureIndex,
-	FinalRenderFragmentShaderSpecularPassTextureIndex,
+	FinalRenderFragmentShaderWorldTextureIndex,
 	FinalRenderFragmentShaderHUDTextureIndex,
 	FinalRenderFragmentShader_NumTextures,
 };

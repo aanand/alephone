@@ -58,6 +58,8 @@ API_AVAILABLE(macos(26.0))
 - (void) updateLightSourceCount:(NSUInteger)count;
 - (void) updateLightSourceIntensities:(float*)intensities;
 
+- (void) cycleDebugView;
+
 /**
  Textures
  */
