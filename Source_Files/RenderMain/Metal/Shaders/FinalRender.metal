@@ -29,26 +29,27 @@ finalRenderFragmentShader(ScreenFillingQuadVertex in [[stage_in]],
 						  texture2d<float> rayTracingTex [[ texture(FinalRenderFragmentShaderRayTracingTextureIndex) ]],
 						  texture2d<float> hudTex [[ texture(FinalRenderFragmentShaderHUDTextureIndex) ]])
 {
-	constexpr sampler sam(min_filter::nearest, mag_filter::nearest, mip_filter::none);
+	constexpr sampler nearest(min_filter::nearest, mag_filter::nearest, mip_filter::none);
+	constexpr sampler linear(min_filter::linear, mag_filter::linear, mip_filter::none);
 	
 //	if (in.uv.x < 0.5) {
-//		float2 motion = clamp(albedoTex.sample(sam, in.uv).rg, -10.0, +10.0) * 0.1;
+//		float2 motion = clamp(albedoTex.sample(nearest, in.uv).rg, -10.0, +10.0) * 0.1;
 //		return float4(motion * 0.5 + 0.5, 0.0, 1.0);
 //	}
 
 	float4 color;
 
 	if (uniforms.fullPathTracing) {
-		color = rayTracingTex.sample(sam, in.uv);
+		color = rayTracingTex.sample(nearest, in.uv);
 	} else {
-		color = albedoTex.sample(sam, in.uv) * rayTracingTex.sample(sam, in.uv);
+		color = albedoTex.sample(nearest, in.uv) * rayTracingTex.sample(nearest, in.uv);
 	}
 	
 	if (toneMap) {
 		color = float4(ToneMapACES(color.rgb), 1.0);
 	}
 	
-	float4 hudColor = hudTex.sample(sam, in.uv);
+	float4 hudColor = hudTex.sample(linear, in.uv);
 	color.rgb = color.rgb * (1.0 - hudColor.a) + hudColor.rgb;
 	
 	return color;
