@@ -184,16 +184,10 @@ typedef enum {
 /**
  A screen-space sprite - the player's weapon, possibly other things too(?)
  */
-@interface MetalViewerSprite : NSObject
-
-@property (nonatomic, readonly) Rect rect;
-@property (nonatomic, readonly) simd_float4x2 uv;
-@property (nonatomic, readonly) uint16_t textureIndex;
-
-- (instancetype) initWithRect:(Rect)rect
-						   uv:(simd_float4x2)uv
-				 textureIndex:(uint16_t)textureIndex;
-
-@end
+typedef struct {
+	simd_int2 vertices[4];
+	simd_float2 uv[4];
+	uint32_t textureIndex;
+} MetalViewerSprite;
 
 #endif /* MetalTypes_h */

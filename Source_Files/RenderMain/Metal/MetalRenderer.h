@@ -59,7 +59,7 @@ API_AVAILABLE(macos(26.0))
 - (void) updateLightSourceIntensities:(float*)intensities;
 
 - (void) clearViewerSprites;
-- (void) addViewerSprite:(MetalViewerSprite*)sprite;
+- (void) addViewerSprite:(MetalViewerSprite)sprite;
 
 - (void) cycleDebugView;
 

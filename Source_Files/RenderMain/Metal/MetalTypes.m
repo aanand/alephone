@@ -451,16 +451,3 @@ bool isValidTangent(simd_float4 t) {
 }
 
 @end
-
-@implementation MetalViewerSprite
-
--(instancetype)initWithRect:(Rect)rect uv:(simd_float4x2)uv textureIndex:(uint16_t)textureIndex {
-	if (self = [super init]) {
-		_rect = rect;
-		_uv = uv;
-		_textureIndex = textureIndex;
-	}
-	return self;
-}
-
-@end

@@ -31,7 +31,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (bool) compileForPixelFormat:(MTLPixelFormat)pixelFormat;
 
 - (void) clearSprites;
-- (void) addSprite:(MetalViewerSprite*)sprite;
+- (void) addSprite:(MetalViewerSprite)sprite;
 
 - (void) encode;
 

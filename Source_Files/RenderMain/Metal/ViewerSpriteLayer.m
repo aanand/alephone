@@ -105,27 +105,27 @@
 	_numSprites = 0;
 }
 
--(void)addSprite:(MetalViewerSprite *)sprite {
+-(void)addSprite:(MetalViewerSprite)sprite {
 	NSAssert(_numSprites < MAX_SPRITES, @"ViewerSpriteLayer: exceeded MAX_SPRITES");
 
 	ViewVertex bottomLeft = {
-		.position = simd_make_int2(sprite.rect.left, sprite.rect.bottom),
-		.uv = sprite.uv.columns[0],
+		.position = sprite.vertices[0],
+		.uv = sprite.uv[0],
 		.textureIndex = sprite.textureIndex,
 	};
 	ViewVertex topLeft = {
-		.position = simd_make_int2(sprite.rect.left, sprite.rect.top),
-		.uv = sprite.uv.columns[1],
+		.position = sprite.vertices[1],
+		.uv = sprite.uv[1],
 		.textureIndex = sprite.textureIndex,
 	};
 	ViewVertex topRight = {
-		.position = simd_make_int2(sprite.rect.right, sprite.rect.top),
-		.uv = sprite.uv.columns[2],
+		.position = sprite.vertices[2],
+		.uv = sprite.uv[2],
 		.textureIndex = sprite.textureIndex,
 	};
 	ViewVertex bottomRight = {
-		.position = simd_make_int2(sprite.rect.right, sprite.rect.bottom),
-		.uv = sprite.uv.columns[3],
+		.position = sprite.vertices[3],
+		.uv = sprite.uv[3],
 		.textureIndex = sprite.textureIndex,
 	};
 

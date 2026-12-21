@@ -277,7 +277,7 @@ API_AVAILABLE(macos(26.0))
 	[viewerSpriteLayer clearSprites];
 }
 
-- (void) addViewerSprite:(MetalViewerSprite *)sprite {
+- (void) addViewerSprite:(MetalViewerSprite)sprite {
 	[viewerSpriteLayer addSprite:sprite];
 }
 

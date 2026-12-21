@@ -900,9 +900,21 @@ void LoadViewerSprites() {
 
 		// TODO: figure out light level
 
-		MetalViewerSprite *sprite = [[MetalViewerSprite alloc] initWithRect:rect
-																		 uv:texture.uv
-															   textureIndex:texture.index];
+		MetalViewerSprite sprite = {
+			.vertices = {
+				simd_make_int2(rect.left, rect.bottom),
+				simd_make_int2(rect.left, rect.top),
+				simd_make_int2(rect.right, rect.top),
+				simd_make_int2(rect.right, rect.bottom),
+			},
+			.uv = {
+				texture.uv.columns[0],
+				texture.uv.columns[1],
+				texture.uv.columns[2],
+				texture.uv.columns[3],
+			},
+			.textureIndex = texture.index,
+		};
 		
 		[renderer addViewerSprite:sprite];
 	}
