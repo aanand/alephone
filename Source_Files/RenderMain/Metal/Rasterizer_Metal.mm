@@ -875,6 +875,39 @@ void LoadLightSources() {
 	[renderer updateLightSourceIntensities:lightSourceIntensities];
 }
 
+extern void position_sprite_axis(short *x0, short *x1, short scale_width, short screen_width, short positioning_mode, _fixed position, bool flip, world_distance world_left, world_distance world_right);
+
+// Adapted from RenderRasterize_Shader::render_viewer_sprite_layer()
+void LoadViewerSprites() {
+	weapon_display_information display_data;
+	shape_information_data *shape_information;
+	short count = 0;
+	
+	[renderer clearViewerSprites];
+
+	while (get_weapon_display_information(&count, &display_data)) {
+		shape_information = extended_get_shape_information(display_data.collection, display_data.low_level_shape_index);
+		if (!shape_information) continue;
+		
+		if (shape_information->flags & _X_MIRRORED_BIT) display_data.flip_horizontal = !display_data.flip_horizontal;
+		if (shape_information->flags & _Y_MIRRORED_BIT) display_data.flip_vertical = !display_data.flip_vertical;
+		
+		Rect rect;
+		position_sprite_axis(&rect.left, &rect.right, view->screen_height, view->screen_width, display_data.horizontal_positioning_mode, display_data.horizontal_position, display_data.flip_horizontal, shape_information->world_left, shape_information->world_right);
+		position_sprite_axis(&rect.top, &rect.bottom, view->screen_height, view->screen_height, display_data.vertical_positioning_mode, display_data.vertical_position, display_data.flip_vertical, -shape_information->world_top, -shape_information->world_bottom);
+		
+		SpriteTexture *texture = LoadSpriteTexture(display_data.collection, display_data.low_level_shape_index, shape_information);
+
+		// TODO: figure out light level
+
+		MetalViewerSprite *sprite = [[MetalViewerSprite alloc] initWithRect:rect
+																		 uv:texture.uv
+															   textureIndex:texture.index];
+		
+		[renderer addViewerSprite:sprite];
+	}
+}
+
 void Metal_StartRun() {
 	logWarning("Loading level number %d", dynamic_world->current_level_number);
 	
@@ -929,6 +962,7 @@ void UpdateWorld() {
 	[renderer startUpdatingDynamicGeometry];
 	LoadGeometry(true);
 	LoadObjects();
+	LoadViewerSprites();
 	LoadLightSources();
 	[renderer finishUpdatingDynamicGeometry];
 }

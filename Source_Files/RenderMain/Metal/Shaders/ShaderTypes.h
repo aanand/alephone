@@ -87,6 +87,17 @@ enum {
 };
 
 enum {
+	ViewerSpriteLayerVertexShaderVerticesIndex,
+	ViewerSpriteLayerVertexShaderUniformsIndex,
+	ViewerSpriteLayerVertexShader_NumBuffers,
+};
+
+enum {
+	ViewerSpriteLayerFragmentShaderTexturesIndex,
+	ViewerSpriteLayerFragmentShader_NumBuffers,
+};
+
+enum {
 	FinalRenderVertexShader_NumBuffers,
 };
 
@@ -97,6 +108,7 @@ enum {
 
 enum {
 	FinalRenderFragmentShaderWorldTextureIndex,
+	FinalRenderFragmentShaderViewerSpriteLayerTextureIndex,
 	FinalRenderFragmentShaderHUDTextureIndex,
 	FinalRenderFragmentShader_NumTextures,
 };
@@ -195,6 +207,12 @@ typedef struct {
 	vector_float2 textureCoordinate;
 	Surface surface;
 } WorldVertex;
+
+typedef struct {
+	vector_int2 position;
+	vector_float2 uv;
+	uint16_t textureIndex;
+} ViewVertex;
 
 typedef struct {
 	float intensity;

@@ -24,6 +24,7 @@
 #include "InitialRender.h"
 #include "DiffusePass.h"
 #include "PostProcessor.h"
+#include "ViewerSpriteLayer.h"
 #include "FinalRender.h"
 #include "LoadingScreen.h"
 #include "Terminal.h"
@@ -60,6 +61,7 @@ API_AVAILABLE(macos(26.0))
 	InitialRender *initialRender;
 	DiffusePass *diffusePass;
 	PostProcessor *postProcessor;
+	ViewerSpriteLayer *viewerSpriteLayer;
 	FinalRender *finalRender;
 	LoadingScreen *loadingScreen;
 	Terminal *terminal;
@@ -68,6 +70,7 @@ API_AVAILABLE(macos(26.0))
 	id<MTLFence> initialPassFence;
 	id<MTLFence> diffusePassFence;
 	id<MTLFence> postProcessingPassFence;
+	id<MTLFence> viewerSpriteLayerFence;
 	
 	// Constants shared across all pipelines
 	id<MTLBuffer> uniformsBuffer;
@@ -103,11 +106,13 @@ API_AVAILABLE(macos(26.0))
 	initialPassFence = [pipeline.device newFence];
 	diffusePassFence = [pipeline.device newFence];
 	postProcessingPassFence = [pipeline.device newFence];
+	viewerSpriteLayerFence = [pipeline.device newFence];
 	
 	dynamicASBuildFence.label = @"Dynamic AS build fence";
 	initialPassFence.label = @"Initial pass fence";
 	diffusePassFence.label = @"Diffuse pass fence";
 	postProcessingPassFence.label = @"Post-processing pass fence";
+	viewerSpriteLayerFence.label = @"Viewer sprite layer fence";
 	
 	textureManager = [[TextureManager alloc] init];
 	textureManager.pipeline = pipeline;
@@ -154,6 +159,15 @@ API_AVAILABLE(macos(26.0))
 		return nil;
 	}
 	
+	viewerSpriteLayer = [[ViewerSpriteLayer alloc] initWithPipeline:pipeline];
+	viewerSpriteLayer.view = _view;
+	viewerSpriteLayer.textureManager = textureManager;
+	viewerSpriteLayer.uniformsBuffer = uniformsBuffer;
+	
+	if (![viewerSpriteLayer compileForPixelFormat:metalLayer.pixelFormat]) {
+		return nil;
+	}
+	
 	finalRender = [[FinalRender alloc] init];
 	finalRender.pipeline = pipeline;
 	finalRender.view = _view;
@@ -161,6 +175,7 @@ API_AVAILABLE(macos(26.0))
 	finalRender.diffusePass = diffusePass;
 	finalRender.postProcessor = postProcessor;
 	finalRender.postProcessingType = POST_PROCESSING_TYPE;
+	finalRender.viewerSpriteLayer = viewerSpriteLayer;
 	finalRender.uniformsBuffer = uniformsBuffer;
 	
 	if (![finalRender compileForPixelFormat:metalLayer.pixelFormat]) {
@@ -258,6 +273,14 @@ API_AVAILABLE(macos(26.0))
 	[textureManager finishUpdatingDynamicGeometry];
 }
 
+- (void) clearViewerSprites {
+	[viewerSpriteLayer clearSprites];
+}
+
+- (void) addViewerSprite:(MetalViewerSprite *)sprite {
+	[viewerSpriteLayer addSprite:sprite];
+}
+
 -(NSUInteger)indexOfTextureWithID:(NSString *)textureID {
 	return [textureManager indexOfTextureWithID:textureID];
 }
@@ -337,10 +360,13 @@ API_AVAILABLE(macos(26.0))
 		
 		[pipeline begin];
 
-		finalRender.fencesToAwait = @[];
+		finalRender.fencesToAwait = @[viewerSpriteLayerFence];
 	} else {
-		finalRender.fencesToAwait = @[diffusePassFence];
+		finalRender.fencesToAwait = @[viewerSpriteLayerFence, diffusePassFence];
 	}
+	
+	viewerSpriteLayer.fencesToUpdate = @[viewerSpriteLayerFence];
+	[viewerSpriteLayer encode];
 
 	[finalRender encodeToOutputTexture:metalDrawable.texture];
 

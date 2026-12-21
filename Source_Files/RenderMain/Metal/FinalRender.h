@@ -13,6 +13,7 @@
 #import "InitialRender.h"
 #import "DiffusePass.h"
 #import "PostProcessor.h"
+#import "ViewerSpriteLayer.h"
 #import "Common.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -26,6 +27,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) InitialRender *initialRender;
 @property (nonatomic) DiffusePass *diffusePass;
 @property (nonatomic) PostProcessor *postProcessor;
+@property (nonatomic) ViewerSpriteLayer *viewerSpriteLayer;
 @property (nonatomic, assign) PostProcessingType postProcessingType;
 
 // Inputs

@@ -55,6 +55,9 @@
 	
 	NSAssert(_uniformsBuffer != nil, @"uniformsBuffer is not set");
 	[_residencySet addAllocation:_uniformsBuffer];
+	
+	NSAssert(_viewerSpriteLayer != nil, @"viewerSpriteLayer is not set");
+	[_residencySet addAllocation:_viewerSpriteLayer.outputTexture];
 
 	NSArray<id<MTLTexture>> *baseTextures = @[
 		_diffusePass.outputTexture,
@@ -119,6 +122,7 @@
 
 	[fragmentArgumentTable setAddress:_uniformsBuffer.gpuAddress atIndex:FinalRenderFragmentShaderUniformsIndex];
 	[fragmentArgumentTable setTexture:worldTextures[worldTextureIndex].gpuResourceID atIndex:FinalRenderFragmentShaderWorldTextureIndex];
+	[fragmentArgumentTable setTexture:_viewerSpriteLayer.outputTexture.gpuResourceID atIndex:FinalRenderFragmentShaderViewerSpriteLayerTextureIndex];
 	[fragmentArgumentTable setTexture:hudTexture.gpuResourceID atIndex:FinalRenderFragmentShaderHUDTextureIndex];
 	[encoder setArgumentTable:fragmentArgumentTable atStages:MTLRenderStageFragment];
 	[encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
