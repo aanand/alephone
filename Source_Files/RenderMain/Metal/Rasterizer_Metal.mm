@@ -914,6 +914,7 @@ void LoadViewerSprites() {
 				texture.uv.columns[3],
 			},
 			.textureIndex = texture.index,
+			.isSubstituteTexture = texture.hasSubstitution,
 		};
 		
 		[renderer addViewerSprite:sprite];

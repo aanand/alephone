@@ -188,6 +188,7 @@ typedef struct {
 	simd_int2 vertices[4];
 	simd_float2 uv[4];
 	uint32_t textureIndex;
+	bool isSubstituteTexture;
 } MetalViewerSprite;
 
 #endif /* MetalTypes_h */

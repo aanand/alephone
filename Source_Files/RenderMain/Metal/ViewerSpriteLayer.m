@@ -112,21 +112,25 @@
 		.position = sprite.vertices[0],
 		.uv = sprite.uv[0],
 		.textureIndex = sprite.textureIndex,
+		.isSubstituteTexture = sprite.isSubstituteTexture,
 	};
 	ViewVertex topLeft = {
 		.position = sprite.vertices[1],
 		.uv = sprite.uv[1],
 		.textureIndex = sprite.textureIndex,
+		.isSubstituteTexture = sprite.isSubstituteTexture,
 	};
 	ViewVertex topRight = {
 		.position = sprite.vertices[2],
 		.uv = sprite.uv[2],
 		.textureIndex = sprite.textureIndex,
+		.isSubstituteTexture = sprite.isSubstituteTexture,
 	};
 	ViewVertex bottomRight = {
 		.position = sprite.vertices[3],
 		.uv = sprite.uv[3],
 		.textureIndex = sprite.textureIndex,
+		.isSubstituteTexture = sprite.isSubstituteTexture,
 	};
 
 	ViewVertex *vertices = (ViewVertex*)_vertexBuffer.contents + (_numSprites * 6);

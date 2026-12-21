@@ -15,6 +15,7 @@ typedef struct {
 	float4 position [[ position ]];
 	float2 uv;
 	uint16_t textureIndex [[ flat ]];
+	bool isSubstituteTexture [[ flat ]];
 } RasterizerVertex;
 
 vertex RasterizerVertex viewerSpriteLayerVertexShader(constant Uniforms &uniforms [[ buffer(ViewerSpriteLayerVertexShaderUniformsIndex) ]],
@@ -29,6 +30,7 @@ vertex RasterizerVertex viewerSpriteLayerVertexShader(constant Uniforms &uniform
 		.position = float4(NDC, 0.0, 1.0),
 		.uv = viewVertex.uv,
 		.textureIndex = viewVertex.textureIndex,
+		.isSubstituteTexture = viewVertex.isSubstituteTexture,
 	};
 }
 
@@ -39,6 +41,6 @@ fragment float4 viewerSpriteLayerFragmentShader(RasterizerVertex in [[ stage_in 
 		return float4(1.0, 0.0, 1.0, 1.0);
 	}
 
-	constexpr sampler sam(min_filter::linear, mag_filter::linear, address::repeat);
+	sampler sam = in.isSubstituteTexture ? sampler(min_filter::linear, mag_filter::linear) : sampler(min_filter::nearest, mag_filter::nearest);
 	return textures->textures[in.textureIndex].sample(sam, in.uv);
 }

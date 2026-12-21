@@ -212,6 +212,7 @@ typedef struct {
 	vector_int2 position;
 	vector_float2 uv;
 	uint16_t textureIndex;
+	bool isSubstituteTexture;
 } ViewVertex;
 
 typedef struct {
