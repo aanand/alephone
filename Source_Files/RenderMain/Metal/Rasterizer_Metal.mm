@@ -45,7 +45,7 @@ float *lightSourceIntensities;
 bool isFlashlightOn = false;
 uint framesSinceHotkeyPressed = 0;
 
-const float flashlightIntensity = 5.0;
+const float flashlightIntensity = 10.0;
 
 std::unordered_map<short, std::unordered_set<short>> overlaps;
 
