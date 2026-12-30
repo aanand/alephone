@@ -10,15 +10,24 @@ You will also need:
 - A [game scenario](https://alephone.lhowon.org/scenarios.html). Only Marathon 2 and Marathon Infinity are fully supported, because of the glow map requirement (see below).
 
 - Textures with "glow maps" - without these, nothing will cast any light except for the sky.
-    - At minimum, you'll need the Freeverse Walls plugin for [Marathon 2](https://simplici7y.com/items/community-freeverse-plugin-walls-m2/) or [Infinity](https://simplici7y.com/items/communityfreeverse-walls-minf/), but it'll look best if you install all the other plugins from that pack as well (monsters, scenery, weapons).
-    - The simplest option is to install the all-in-one HD graphics plugin: [Marathon 2](https://simplici7y.com/items/marathon-durandal-xbla-hd-graphics-superplugin-v2/), [Marathon Infinity](https://simplici7y.com/items/marathon-infinity-xbla-hd-graphics-superplugin/).
-    - Unzip the downloads and put them in the Plugins folder for the scenario you downloaded, then make sure they're enabled in Aleph One's settings.
+    - At minimum, you'll need the Freeverse Walls plugin for [Marathon 2](https://simplici7y.com/items/community-freeverse-plugin-walls-m2/) or [Infinity](https://simplici7y.com/items/communityfreeverse-walls-minf/).
+    - The remaining Freeverse plugins are optional, but recommended: [Monsters](https://simplici7y.com/items/community-freeverse-plugin-monsters/), [Scenery](https://simplici7y.com/items/community-freeverse-plugin-scenery/) and Weapons ([Marathon 2](https://simplici7y.com/items/community-freeverse-plugin-weapons-m2/)/[Marathon Infinity](https://simplici7y.com/items/community-freeverse-plugin-weapons/)).
+    - Unzip the downloads and put each folder (the one containing a `Plugin.xml`) in the Plugins folder for the scenario you downloaded.
+    - Make sure each plugin is enabled in Aleph One's settings.
 
 - The "Enhanced HUD" plugin (already installed in both scenarios) - ensure it's enabled.
 
 Tips for playing:
 
 - Light is scarce. You now have a flashlight, bound to hotkey 11 (default key G), which you'll need to use a lot.
+
+- The in-game UI overlay doesn't display yet, but if you hit Escape then Enter, you'll quit to the main menu.
+
+- Marathon's controls are slightly unconventional by today's standards. You might want to make the following changes:
+    - Under **Aim**, disable **Auto-Recenter View**
+    - Under **Move**, bind **Run/Swim** to Left Shift
+    - Under **Actions**, bind **Action** to E
+    - Under **Hotkeys**, bind **Hotkey 11** (i.e. the flashlight) to F
 
 Known issues:
 
