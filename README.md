@@ -17,17 +17,21 @@ You will also need:
 
 - The "Enhanced HUD" plugin (already installed in both scenarios) - ensure it's enabled.
 
-Tips for playing:
+Before launching the game, tweak your settings:
 
-- Light is scarce. You now have a flashlight, bound to hotkey 11 (default key G), which you'll need to use a lot.
-
-- The in-game UI overlay doesn't display yet, but if you hit Escape then Enter, you'll quit to the main menu.
+- In **Preferences** → **Graphics** → **Rendering Options**, enable **Bump Mapping**.
 
 - Marathon's controls are slightly unconventional by today's standards. You might want to make the following changes:
     - Under **Aim**, disable **Auto-Recenter View**
     - Under **Move**, bind **Run/Swim** to Left Shift
     - Under **Actions**, bind **Action** to E
-    - Under **Hotkeys**, bind **Hotkey 11** (i.e. the flashlight) to F
+    - Under **Hotkeys**, bind **Hotkey 11** to F
+
+Tips for playing:
+
+- Light is scarce. You now have a flashlight, bound to hotkey 11 (F if you rebound it as suggested above, or G otherwise), which you'll need to use a lot.
+- The in-game UI overlay doesn't display yet, but if you hit Escape then Enter, you'll quit to the main menu.
+- The map doesn't work yet. Sorry!
 
 Known issues:
 
