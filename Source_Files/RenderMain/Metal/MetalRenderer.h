@@ -36,7 +36,8 @@ API_AVAILABLE(macos(26.0))
 - (void) begin;
 - (void) end;
 
-- (void) blitHUDFromSurface:(SDL_Surface*)surface;
+- (void) setHUDSurface:(SDL_Surface*)surface;
+- (void) blitHUD;
 - (void) renderTerminalFromSurface:(SDL_Surface*)surface;
 
 - (void) presentFrame;

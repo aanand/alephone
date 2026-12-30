@@ -1124,6 +1124,7 @@ static void change_screen_mode(int width, int height, int depth, short screentyp
 	}
 	if (!hud_surface) {
 		hud_surface = SDL_CreateRGBSurfaceWithFormat(SDL_SWSURFACE, vmode_width, vmode_height, 32, SDL_PIXELFORMAT_ARGB8888);
+		Metal_SetHUDSurface(hud_surface);
 	}
 #ifdef MUST_RELOAD_VIEW_CONTEXT
 	if (!nogl && screen_mode.acceleration != _no_acceleration) 
@@ -1564,7 +1565,7 @@ void render_screen(short ticks_elapsed)
 				SDL_FillRect(hud_surface, NULL, 0);
 				Lua_DrawHUD(ticks_elapsed, use_metal_for(current_screentype));
 				is_drawing_hud = false;
-				Metal_BlitHUDFromSurface(hud_surface);
+				Metal_BlitHUD();
 			} else {
 				Rect dr = MakeRect(HUD_DestRect);
 				OGL_DrawHUD(dr, ticks_elapsed);
@@ -1607,7 +1608,7 @@ void render_screen(short ticks_elapsed)
 			SDL_FillRect(hud_surface, NULL, 0);
 			Lua_DrawHUD(ticks_elapsed, use_metal_for(current_screentype));
 			is_drawing_hud = false;
-			Metal_BlitHUDFromSurface(hud_surface);
+			Metal_BlitHUD();
 		}
 		else if (HUD_RenderRequest) {
 			SDL_Rect src_rect = { 0, 320, 640, 160 };

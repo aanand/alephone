@@ -376,12 +376,14 @@ API_AVAILABLE(macos(26.0))
 	[pipeline.commandQueue signalDrawable:metalDrawable];
 }
 
--(void)blitHUDFromSurface:(SDL_Surface *)surface {
+-(void)setHUDSurface:(SDL_Surface *)surface {
 	if (hudSurface != surface) {
 		hudSurface = surface;
 		[finalRender setHUDTexture:[self textureFromSurface:surface]];
 	}
+}
 
+-(void)blitHUD {
 	[finalRender.HUDTexture replaceRegion:MTLRegionMake2D(0, 0, hudSurface->w, hudSurface->h)
 							  mipmapLevel:0
 								withBytes:hudSurface->pixels

@@ -104,8 +104,12 @@ void Metal_PresentFrame() {
 	[renderer presentFrame];
 }
 
-void Metal_BlitHUDFromSurface(SDL_Surface *surface) {
-	[renderer blitHUDFromSurface:surface];
+void Metal_SetHUDSurface(SDL_Surface *surface) {
+	[renderer setHUDSurface:surface];
+}
+
+void Metal_BlitHUD() {
+	[renderer blitHUD];
 }
 
 void Metal_RenderTerminalFromSurface(SDL_Surface *surface) {
