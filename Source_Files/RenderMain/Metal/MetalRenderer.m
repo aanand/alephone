@@ -335,17 +335,14 @@ API_AVAILABLE(macos(26.0))
 
 	[pipeline begin];
 	
-	NSMutableArray<id<MTLFence>> *setupFences = [NSMutableArray array];
-	
 	geometryManager.fencesToUpdate = @[dynamicASBuildFence];
-	[setupFences addObject:dynamicASBuildFence];
 	[geometryManager encodeBuildCommandsForDynamicGeometry];
 
+	initialRender.fencesToAwait = @[dynamicASBuildFence];
 	initialRender.fencesToUpdate = @[initialPassFence];
-	[setupFences addObject:initialPassFence];
 	[initialRender encode];
 
-	diffusePass.fencesToAwait = setupFences;
+	diffusePass.fencesToAwait = @[initialPassFence];
 	diffusePass.fencesToUpdate = @[diffusePassFence];
 	[diffusePass encode];
 	
