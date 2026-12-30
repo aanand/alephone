@@ -1,3 +1,36 @@
+This is a fork of Aleph One that uses hardware ray tracing to add global illumination, specular reflections and water refractions.
+
+It requires:
+
+- A Mac with an M3 chip or better
+- macOS 26 or higher
+
+You will also need:
+
+- A [game scenario](https://alephone.lhowon.org/scenarios.html). Only Marathon 2 and Marathon Infinity are fully supported, because of the glow map requirement (see below).
+
+- Textures with "glow maps" - without these, nothing will cast any light except for the sky.
+    - At minimum, you'll need the Freeverse Walls plugin for [Marathon 2](https://simplici7y.com/items/community-freeverse-plugin-walls-m2/) or [Infinity](https://simplici7y.com/items/communityfreeverse-walls-minf/), but it'll look best if you install all the other plugins from that pack as well (monsters, scenery, weapons).
+    - The simplest option is to install the all-in-one HD graphics plugin: [Marathon 2](https://simplici7y.com/items/marathon-durandal-xbla-hd-graphics-superplugin-v2/), [Marathon Infinity](https://simplici7y.com/items/marathon-infinity-xbla-hd-graphics-superplugin/).
+    - Unzip the downloads and put them in the Plugins folder for the scenario you downloaded, then make sure they're enabled in Aleph One's settings.
+
+- The "Enhanced HUD" plugin (already installed in both scenarios) - ensure it's enabled.
+
+Tips for playing:
+
+- Light is scarce. You now have a flashlight, bound to hotkey 11 (default key G), which you'll need to use a lot.
+
+Known issues:
+
+- You'll sometimes see different parts of a level intersect/overlap with each other. This is caused by Marathon's "5D space" concept, which allows for impossible geometry. In a path tracer, which assumes Euclidean geometry, this needs special handling, which hasn't been added yet.
+- There are various glitches and artifacts caused by the denoiser: ghosting, jittering, etc. Likely fixable.
+- Various effects aren't implemented yet: static, teleportation, invisibility, etc.
+- There's nothing in the sky. The skybox needs to be redone as a sphere map to work properly with path tracing.
+
+Original README follows:
+
+---
+
 # Aleph One
 
 Aleph One is the open source continuation of Bungie™’s _Marathon® 2_ and _Marathon Infinity_ game engines. Aleph One plays _Marathon_, _Marathon 2_, _Marathon Infinity_, and third-party content on a variety of platforms.
