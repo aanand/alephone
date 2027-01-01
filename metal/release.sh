@@ -10,13 +10,27 @@ SIGNING_CERTIFICATE_NAME="Developer ID Application: Zakir Prasad (CFHNL445BB)"
 
 cd Xcode
 
+# Build the app
 xcodebuild -arch arm64 -target "Aleph One" DEVELOPMENT_TEAM='' CODE_SIGN_IDENTITY='-' CODE_SIGN_STYLE='Automatic' build
+
+# Sign the app
 codesign --force -s "$SIGNING_CERTIFICATE_NAME" --options runtime "$APP" -v
+
+# Make a zip file
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+
+# Submit the zip file for notarization
 xcrun notarytool submit "$ZIP" --keychain-profile "notarytool-profile" --wait
+
+# Staple the app (so it can be run without phoning Apple)
 xcrun stapler staple "$APP"
 xcrun stapler validate "$APP"
 spctl --assess -vv "$APP"
+
+# Re-create the zip so it contains the stapled app
+ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+
+# Draft a Github release
 
 last_release_tag=$(gh release list \
                     --limit=1 \
