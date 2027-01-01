@@ -8,12 +8,12 @@ jobs:
     steps:
     - uses: actions/checkout@v5
       with:
-        submodules: true
+        submodules: false
         
     - name: Build
       uses: ./.github/actions/build-mac-osx
       with:
-        xcode_targets: "Aleph One, Marathon 1, Marathon 2, Marathon 3"
+        xcode_targets: "Aleph One"
 
     - name: Codesign app bundle
       # Extract the secrets we defined earlier as environment variables
