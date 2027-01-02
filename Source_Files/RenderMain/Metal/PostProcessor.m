@@ -43,14 +43,6 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 		return false;
 	}
 	
-	mtl3queue = [_pipeline.device newCommandQueue];
-	if (![self setupTemporalScaler]) {
-		return nil;
-	}
-	if (![self setupTemporalDenoisedScaler]) {
-		return nil;
-	}
-	
 	NSError *error;
 	
 	MTL4ArgumentTableDescriptor *atDesc = [MTL4ArgumentTableDescriptor new];
@@ -101,6 +93,14 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 	
 	[_residencySet commit];
 
+	mtl3queue = [_pipeline.device newCommandQueue];
+	if (![self setupTemporalScaler]) {
+		return nil;
+	}
+	if (![self setupTemporalDenoisedScaler]) {
+		return nil;
+	}
+	
 	return true;
 }
 
@@ -163,6 +163,17 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 		return false;
 	}
 	
+	temporalDenoisedScaler.colorTexture = _inputTexture;
+	temporalDenoisedScaler.diffuseAlbedoTexture = _initialRender.diffuseAlbedoTexture;
+	temporalDenoisedScaler.specularAlbedoTexture = _initialRender.specularAlbedoTexture;
+	temporalDenoisedScaler.roughnessTexture = _initialRender.roughnessTexture;
+	temporalDenoisedScaler.depthTexture = _initialRender.depthTexture;
+	temporalDenoisedScaler.normalTexture = _initialRender.normalTexture;
+	temporalDenoisedScaler.motionTexture = _initialRender.motionTexture;
+	temporalDenoisedScaler.motionVectorScaleX = 1.0;
+	temporalDenoisedScaler.motionVectorScaleY = 1.0;
+	temporalDenoisedScaler.outputTexture = _outputTexture;
+
 	return true;
 }
 
@@ -251,19 +262,11 @@ NSArray<NSNumber*> *waveletDenoisePasses = @[@8, @4, @2, @1];
 	id<MTLCommandBuffer> mtl3buffer = [mtl3queue commandBuffer];
 	mtl3buffer.label = [NSString stringWithFormat:@"Frame %llu (denoise)", _view.frameNumber];
 	
-	temporalDenoisedScaler.colorTexture = _inputTexture;
-	temporalDenoisedScaler.diffuseAlbedoTexture = _initialRender.diffuseAlbedoTexture;
-	temporalDenoisedScaler.specularAlbedoTexture = _initialRender.specularAlbedoTexture;
-	temporalDenoisedScaler.roughnessTexture = _initialRender.roughnessTexture;
-	temporalDenoisedScaler.depthTexture = _initialRender.depthTexture;
-	temporalDenoisedScaler.normalTexture = _initialRender.normalTexture;
-	temporalDenoisedScaler.motionTexture = _initialRender.motionTexture;
-	temporalDenoisedScaler.motionVectorScaleX = 1.0;
-	temporalDenoisedScaler.motionVectorScaleY = 1.0;
-	temporalDenoisedScaler.outputTexture = _outputTexture;
 	temporalDenoisedScaler.jitterOffsetX = _view.jitter.x;
 	temporalDenoisedScaler.jitterOffsetY = _view.jitter.y;
-	temporalDenoisedScaler.fence = fence;
+
+	if (temporalDenoisedScaler.fence != fence) temporalDenoisedScaler.fence = fence;
+
 	[temporalDenoisedScaler encodeToCommandBuffer:mtl3buffer];
 	[mtl3buffer commit];
 	[mtl3buffer waitUntilCompleted];
