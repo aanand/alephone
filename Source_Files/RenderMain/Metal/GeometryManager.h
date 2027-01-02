@@ -22,7 +22,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 // Triangle data for rasterizer
 @property (nonatomic, readonly) id<MTLBuffer> rasterizerVertexBuffer;
-- (NSUInteger) numRasterizerTriangles;
+- (NSUInteger) numTriangles;
 
 // Acceleration structure for raytracer
 @property (nonatomic, readonly) id<MTLBuffer> perInstanceDataBuffer;

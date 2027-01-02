@@ -195,20 +195,20 @@ uint getMask(bool isEnabled, bool isTransparent) {
 											label:[NSString stringWithFormat:@"Dynamic IAS build (frame #%llu)", _view.frameNumber]];
 }
 
-- (NSUInteger) numRasterizerTriangles {
+- (NSUInteger) numTriangles {
 	return numStaticTriangles + numDynamicTriangles;
 }
 
 - (void)addStaticTriangle:(Triangle)triangle {
 	staticTriangles[numStaticTriangles] = triangle;
 	numStaticTriangles++;
-	assert(self.numRasterizerTriangles < MAX_TRIANGLES);
+	assert(self.numTriangles < MAX_TRIANGLES);
 }
 
 - (void)addDynamicTriangle:(Triangle)triangle {
 	dynamicTriangles[numDynamicTriangles] = triangle;
 	numDynamicTriangles++;
-	assert(self.numRasterizerTriangles < MAX_TRIANGLES);
+	assert(self.numTriangles < MAX_TRIANGLES);
 }
 
 - (void)writeStaticTrianglesToVertexBuffer {
