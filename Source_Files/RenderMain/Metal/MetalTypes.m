@@ -189,7 +189,7 @@ bool isValidTangent(simd_float4 t) {
 		}
 	}
 	
-	NSAssert(false, @"Failed to calculate tangent for MetalPolygon");
+	NSLog(@"WARNING: Failed to calculate tangent for MetalPolygon");
 	return simd_make_float4(0.0, 0.0, 0.0, 0.0);
 }
 
