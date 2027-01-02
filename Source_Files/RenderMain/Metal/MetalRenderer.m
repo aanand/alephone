@@ -102,18 +102,6 @@ API_AVAILABLE(macos(26.0))
 	uniformsBuffer = [pipeline.device newBufferWithLength:sizeof(Uniforms) options:MTLResourceStorageModeShared];
 	uniformsBuffer.label = @"Uniforms";
 
-	dynamicASBuildFence = [pipeline.device newFence];
-	initialPassFence = [pipeline.device newFence];
-	diffusePassFence = [pipeline.device newFence];
-	postProcessingPassFence = [pipeline.device newFence];
-	viewerSpriteLayerFence = [pipeline.device newFence];
-	
-	dynamicASBuildFence.label = @"Dynamic AS build fence";
-	initialPassFence.label = @"Initial pass fence";
-	diffusePassFence.label = @"Diffuse pass fence";
-	postProcessingPassFence.label = @"Post-processing pass fence";
-	viewerSpriteLayerFence.label = @"Viewer sprite layer fence";
-	
 	textureManager = [[TextureManager alloc] init];
 	textureManager.pipeline = pipeline;
 	
@@ -195,6 +183,8 @@ API_AVAILABLE(macos(26.0))
 		return nil;
 	}
 	
+	[self setupFences];
+
 	return self;
 }
 
@@ -202,6 +192,36 @@ API_AVAILABLE(macos(26.0))
 	if (renderer) {
 		SDL_DestroyRenderer(renderer);
 	}
+}
+
+- (void) setupFences {
+	dynamicASBuildFence = [pipeline.device newFence];
+	initialPassFence = [pipeline.device newFence];
+	diffusePassFence = [pipeline.device newFence];
+	postProcessingPassFence = [pipeline.device newFence];
+	viewerSpriteLayerFence = [pipeline.device newFence];
+	
+	dynamicASBuildFence.label = @"Dynamic AS build fence";
+	initialPassFence.label = @"Initial pass fence";
+	diffusePassFence.label = @"Diffuse pass fence";
+	postProcessingPassFence.label = @"Post-processing pass fence";
+	viewerSpriteLayerFence.label = @"Viewer sprite layer fence";
+	
+	geometryManager.fencesToUpdate = @[dynamicASBuildFence];
+
+	initialRender.fencesToAwait = @[dynamicASBuildFence];
+	initialRender.fencesToUpdate = @[initialPassFence];
+
+	diffusePass.fencesToAwait = @[initialPassFence];
+	diffusePass.fencesToUpdate = @[diffusePassFence];
+
+	if (POST_PROCESSING_TYPE == TemporalUpscale || POST_PROCESSING_TYPE == TemporalDenoisedUpscale) {
+		finalRender.fencesToAwait = @[viewerSpriteLayerFence];
+	} else {
+		finalRender.fencesToAwait = @[viewerSpriteLayerFence, diffusePassFence];
+	}
+
+	viewerSpriteLayer.fencesToUpdate = @[viewerSpriteLayerFence];
 }
 
 - (void) updateSky:(Sky)newSky {
@@ -335,15 +355,8 @@ API_AVAILABLE(macos(26.0))
 
 	[pipeline begin];
 	
-	geometryManager.fencesToUpdate = @[dynamicASBuildFence];
 	[geometryManager encodeBuildCommandsForDynamicGeometry];
-
-	initialRender.fencesToAwait = @[dynamicASBuildFence];
-	initialRender.fencesToUpdate = @[initialPassFence];
 	[initialRender encode];
-
-	diffusePass.fencesToAwait = @[initialPassFence];
-	diffusePass.fencesToUpdate = @[diffusePassFence];
 	[diffusePass encode];
 	
 	if (POST_PROCESSING_TYPE == TemporalUpscale || POST_PROCESSING_TYPE == TemporalDenoisedUpscale) {
@@ -356,15 +369,9 @@ API_AVAILABLE(macos(26.0))
 		}
 		
 		[pipeline begin];
-
-		finalRender.fencesToAwait = @[viewerSpriteLayerFence];
-	} else {
-		finalRender.fencesToAwait = @[viewerSpriteLayerFence, diffusePassFence];
 	}
 	
-	viewerSpriteLayer.fencesToUpdate = @[viewerSpriteLayerFence];
 	[viewerSpriteLayer encode];
-
 	[finalRender encodeToOutputTexture:metalDrawable.texture];
 
 	[pipeline end];
