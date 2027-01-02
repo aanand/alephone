@@ -132,7 +132,7 @@ uint getMask(bool isEnabled, bool isTransparent) {
 	
 	[self initializeTopLevelIAS];
 	
-	scratchBuffer = [_pipeline.device newBufferWithLength:(100*1024) options:MTLResourceStorageModePrivate];
+	scratchBuffer = [_pipeline.device newBufferWithLength:(1024*1024) options:MTLResourceStorageModePrivate];
 	scratchBuffer.label = @"[GeometryManager] scratchBuffer";
 	[_residencySet addAllocation:scratchBuffer];
 	

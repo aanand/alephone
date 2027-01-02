@@ -12,8 +12,8 @@
 #import <Cocoa/Cocoa.h>
 #import <Metal/Metal.h>
 
-#define MAX_TRIANGLES 10000
-#define MAX_INSTANCES 2000
+#define MAX_TRIANGLES 20000
+#define MAX_INSTANCES 20000
 
 NSString* const PLACEHOLDER_TEXTURE_ID = @"PLACEHOLDER";
 
